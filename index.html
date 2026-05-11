@@ -3,572 +3,160 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>基因匹配预测系统</title>
+    <title>基因定位预测系统 - CNN</title>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <style>
         :root {
-            --primary: #2563eb;
-            --primary-light: #3b82f6;
-            --primary-dark: #1d4ed8;
-            --secondary: #64748b;
-            --bg: #f1f5f9;
-            --card: #ffffff;
-            --text: #1e293b;
-            --text-light: #64748b;
-            --border: #e2e8f0;
-            --success: #16a34a;
-            --success-bg: #f0fdf4;
-            --warning: #ea580c;
-            --warning-bg: #fff7ed;
-            --error: #dc2626;
-            --error-bg: #fef2f2;
-            --radius: 12px;
+            --primary: #2563eb; --primary-light: #3b82f6; --primary-dark: #1d4ed8;
+            --secondary: #64748b; --bg: #f1f5f9; --card: #ffffff; --text: #1e293b;
+            --text-light: #64748b; --border: #e2e8f0; --success: #16a34a;
+            --success-bg: #f0fdf4; --warning: #ea580c; --warning-bg: #fff7ed;
+            --error: #dc2626; --error-bg: #fef2f2; --radius: 12px;
             --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
-            --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.08), 0 4px 6px -4px rgba(0,0,0,0.05);
         }
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            background: var(--bg);
-            color: var(--text);
-            line-height: 1.6;
-            min-height: 100vh;
-        }
-        .app {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 24px;
-        }
-        header {
-            text-align: center;
-            margin-bottom: 32px;
-            padding: 32px 0 24px;
-            border-bottom: 2px solid var(--border);
-        }
-        header h1 {
-            font-size: 28px;
-            font-weight: 700;
-            color: var(--primary-dark);
-            margin-bottom: 8px;
-        }
-        header p {
-            color: var(--text-light);
-            font-size: 15px;
-        }
-        .tabs {
-            display: flex;
-            gap: 4px;
-            background: var(--card);
-            padding: 4px;
-            border-radius: var(--radius);
-            box-shadow: var(--shadow);
-            margin-bottom: 24px;
-        }
-        .tab {
-            flex: 1;
-            padding: 12px 20px;
-            border: none;
-            background: transparent;
-            cursor: pointer;
-            font-size: 15px;
-            font-weight: 500;
-            color: var(--text-light);
-            border-radius: 8px;
-            transition: all 0.2s;
-        }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; min-height: 100vh; }
+        .app { max-width: 1200px; margin: 0 auto; padding: 24px; }
+        header { text-align: center; margin-bottom: 32px; padding: 32px 0 24px; border-bottom: 2px solid var(--border); }
+        header h1 { font-size: 28px; font-weight: 700; color: var(--primary-dark); margin-bottom: 8px; }
+        header p { color: var(--text-light); font-size: 15px; }
+        .tabs { display: flex; gap: 4px; background: var(--card); padding: 4px; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 24px; }
+        .tab { flex: 1; padding: 12px 20px; border: none; background: transparent; cursor: pointer; font-size: 15px; font-weight: 500; color: var(--text-light); border-radius: 8px; transition: all 0.2s; }
         .tab:hover { background: var(--bg); color: var(--text); }
-        .tab.active {
-            background: var(--primary);
-            color: #fff;
-            box-shadow: 0 2px 4px rgba(37,99,235,0.3);
-        }
+        .tab.active { background: var(--primary); color: #fff; box-shadow: 0 2px 4px rgba(37,99,235,0.3); }
         .tab-content { display: none; }
         .tab-content.active { display: block; }
-        .card {
-            background: var(--card);
-            border-radius: var(--radius);
-            padding: 24px;
-            margin-bottom: 20px;
-            box-shadow: var(--shadow);
-        }
-        .card h3 {
-            font-size: 17px;
-            font-weight: 600;
-            margin-bottom: 16px;
-            color: var(--text);
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .card h3 .icon { font-size: 20px; }
-        .upload-zone {
-            border: 2px dashed var(--border);
-            border-radius: var(--radius);
-            padding: 40px 20px;
-            text-align: center;
-            cursor: pointer;
-            transition: all 0.2s;
-            background: var(--bg);
-        }
-        .upload-zone:hover, .upload-zone.dragover {
-            border-color: var(--primary);
-            background: #eff6ff;
-        }
+        .card { background: var(--card); border-radius: var(--radius); padding: 24px; margin-bottom: 20px; box-shadow: var(--shadow); }
+        .card h3 { font-size: 17px; font-weight: 600; margin-bottom: 16px; color: var(--text); display: flex; align-items: center; gap: 8px; }
+        .upload-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 40px 20px; text-align: center; cursor: pointer; transition: all 0.2s; background: var(--bg); }
+        .upload-zone:hover, .upload-zone.dragover { border-color: var(--primary); background: #eff6ff; }
         .upload-zone .icon { font-size: 40px; margin-bottom: 12px; display: block; }
         .upload-zone p { color: var(--text-light); font-size: 14px; }
         .upload-zone .hint { font-size: 12px; color: var(--secondary); margin-top: 8px; }
         .file-list { margin-top: 16px; }
-        .file-item {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 10px 14px;
-            background: var(--bg);
-            border-radius: 8px;
-            margin-bottom: 6px;
-            font-size: 14px;
-        }
-        .file-item .name {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-weight: 500;
-        }
+        .file-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--bg); border-radius: 8px; margin-bottom: 6px; font-size: 14px; }
+        .file-item .name { display: flex; align-items: center; gap: 8px; font-weight: 500; }
         .file-item .info { color: var(--text-light); font-size: 13px; }
-        .file-item .remove {
-            background: none;
-            border: none;
-            color: var(--error);
-            cursor: pointer;
-            font-size: 16px;
-            padding: 2px 6px;
-            border-radius: 4px;
-        }
+        .file-item .remove { background: none; border: none; color: var(--error); cursor: pointer; font-size: 16px; padding: 2px 6px; border-radius: 4px; }
         .file-item .remove:hover { background: var(--error-bg); }
-        .params-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 16px;
-        }
+        .params-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
         .param-group { display: flex; flex-direction: column; gap: 6px; }
-        .param-group label {
-            font-size: 13px;
-            font-weight: 500;
-            color: var(--text-light);
-        }
-        .param-group input[type="number"],
-        .param-group select {
-            padding: 8px 12px;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            font-size: 14px;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-        .param-group input[type="number"]:focus,
-        .param-group select:focus {
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
-        }
-        .param-group .range-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .param-group input[type="range"] {
-            flex: 1;
-            accent-color: var(--primary);
-        }
-        .param-group .range-val {
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--primary);
-            min-width: 40px;
-            text-align: right;
-        }
-        .btn {
-            padding: 10px 24px;
-            border: none;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .btn-primary {
-            background: var(--primary);
-            color: #fff;
-        }
+        .param-group label { font-size: 13px; font-weight: 500; color: var(--text-light); }
+        .param-group input[type="number"], .param-group select { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; outline: none; transition: border-color 0.2s; }
+        .param-group input[type="number"]:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+        .param-group .range-row { display: flex; align-items: center; gap: 10px; }
+        .param-group input[type="range"] { flex: 1; accent-color: var(--primary); }
+        .param-group .range-val { font-size: 13px; font-weight: 600; color: var(--primary); min-width: 50px; text-align: right; }
+        .btn { padding: 10px 24px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-primary { background: var(--primary); color: #fff; }
         .btn-primary:hover { background: var(--primary-dark); }
-        .btn-primary:disabled {
-            background: var(--secondary);
-            cursor: not-allowed;
-            opacity: 0.6;
-        }
-        .btn-secondary {
-            background: var(--bg);
-            color: var(--text);
-            border: 1px solid var(--border);
-        }
+        .btn-primary:disabled { background: var(--secondary); cursor: not-allowed; opacity: 0.6; }
+        .btn-secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
         .btn-secondary:hover { background: var(--border); }
-        .btn-success { background: var(--success); color: #fff; }
-        .btn-success:hover { background: #15803d; }
         .btn-danger { background: var(--error); color: #fff; }
         .btn-danger:hover { background: #b91c1c; }
+        .btn-success { background: var(--success); color: #fff; }
+        .btn-success:hover { background: #15803d; }
         .btn-group { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
-        .progress-bar {
-            width: 100%;
-            height: 8px;
-            background: var(--bg);
-            border-radius: 4px;
-            overflow: hidden;
-            margin: 12px 0;
-        }
-        .progress-bar .fill {
-            height: 100%;
-            background: linear-gradient(90deg, var(--primary), var(--primary-light));
-            border-radius: 4px;
-            transition: width 0.3s;
-        }
-        .metrics-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 12px;
-            margin-top: 16px;
-        }
-        .metric-card {
-            background: var(--bg);
-            border-radius: 8px;
-            padding: 14px;
-            text-align: center;
-        }
-        .metric-card .value {
-            font-size: 24px;
-            font-weight: 700;
-            color: var(--primary);
-        }
-        .metric-card .label {
-            font-size: 12px;
-            color: var(--text-light);
-            margin-top: 4px;
-        }
-        .chart-container {
-            position: relative;
-            height: 280px;
-            margin-top: 12px;
-        }
-        .data-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 13px;
-            margin-top: 12px;
-        }
-        .data-table th {
-            background: var(--bg);
-            padding: 10px 12px;
-            text-align: left;
-            font-weight: 600;
-            color: var(--text-light);
-            border-bottom: 2px solid var(--border);
-            white-space: nowrap;
-        }
-        .data-table td {
-            padding: 10px 12px;
-            border-bottom: 1px solid var(--border);
-        }
+        .progress-bar { width: 100%; height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; margin: 12px 0; }
+        .progress-bar .fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--primary-light)); border-radius: 4px; transition: width 0.3s; }
+        .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 16px; }
+        .metric-card { background: var(--bg); border-radius: 8px; padding: 14px; text-align: center; }
+        .metric-card .value { font-size: 22px; font-weight: 700; color: var(--primary); }
+        .metric-card .label { font-size: 12px; color: var(--text-light); margin-top: 4px; }
+        .chart-container { position: relative; height: 280px; margin-top: 12px; }
+        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+        .data-table th { background: var(--bg); padding: 10px 12px; text-align: left; font-weight: 600; color: var(--text-light); border-bottom: 2px solid var(--border); white-space: nowrap; }
+        .data-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
         .data-table tr:hover td { background: #f8fafc; }
-        .badge {
-            display: inline-block;
-            padding: 2px 10px;
-            border-radius: 12px;
-            font-size: 12px;
-            font-weight: 600;
-        }
+        .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
         .badge-success { background: var(--success-bg); color: var(--success); }
         .badge-warning { background: var(--warning-bg); color: var(--warning); }
         .badge-error { background: var(--error-bg); color: var(--error); }
-        .confidence-bar {
-            width: 100%;
-            height: 6px;
-            background: var(--bg);
-            border-radius: 3px;
-            overflow: hidden;
-        }
-        .confidence-bar .fill {
-            height: 100%;
-            border-radius: 3px;
-            transition: width 0.3s;
-        }
-        .threshold-section {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            padding: 16px;
-            background: var(--bg);
-            border-radius: 8px;
-            margin-bottom: 16px;
-        }
-        .threshold-section label { font-weight: 500; white-space: nowrap; }
-        .threshold-section input[type="range"] {
-            flex: 1;
-            accent-color: var(--primary);
-        }
-        .threshold-section .val {
-            font-weight: 700;
-            color: var(--primary);
-            min-width: 40px;
-        }
-        .alert {
-            padding: 12px 16px;
-            border-radius: 8px;
-            font-size: 14px;
-            margin-bottom: 16px;
-        }
+        .alert { padding: 12px 16px; border-radius: 8px; font-size: 14px; margin-bottom: 16px; }
         .alert-info { background: #eff6ff; color: var(--primary-dark); border: 1px solid #bfdbfe; }
         .alert-success { background: var(--success-bg); color: #15803d; border: 1px solid #bbf7d0; }
         .alert-warning { background: var(--warning-bg); color: #c2410c; border: 1px solid #fed7aa; }
-        .alert-error { background: var(--error-bg); color: #b91c1c; border: 1px solid #fecaca; }
-        .column-mapping {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 8px;
-            padding: 12px;
-            background: var(--bg);
-            border-radius: 8px;
-            margin-bottom: 16px;
-            font-size: 13px;
-        }
-        .column-mapping .item {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .column-mapping .col-letter {
-            font-weight: 700;
-            color: var(--primary);
-            background: #eff6ff;
-            padding: 2px 8px;
-            border-radius: 4px;
-        }
-        .status-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            display: inline-block;
-        }
-        .status-dot.ready { background: var(--success); }
-        .status-dot.pending { background: var(--warning); }
-        .status-dot.idle { background: var(--secondary); }
+        .column-mapping { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; padding: 12px; background: var(--bg); border-radius: 8px; margin-bottom: 16px; font-size: 13px; }
+        .column-mapping .item { display: flex; align-items: center; gap: 6px; }
+        .column-mapping .col-letter { font-weight: 700; color: var(--primary); background: #eff6ff; padding: 2px 8px; border-radius: 4px; }
         .row-highlight { background: #eff6ff !important; }
         .row-highlight td { font-weight: 600; }
-        .empty-state {
-            text-align: center;
-            padding: 40px 20px;
-            color: var(--text-light);
-        }
+        .empty-state { text-align: center; padding: 40px 20px; color: var(--text-light); }
         .empty-state .icon { font-size: 48px; margin-bottom: 12px; display: block; }
-        .model-arch {
-            font-family: "SF Mono", "Fira Code", monospace;
-            background: #1e293b;
-            color: #e2e8f0;
-            padding: 20px;
-            border-radius: 8px;
-            font-size: 13px;
-            line-height: 1.8;
-            overflow-x: auto;
-        }
-        .model-arch .layer-name { color: #93c5fd; }
-        .model-arch .layer-size { color: #86efac; }
-        .model-arch .layer-act { color: #fbbf24; }
-        .feature-importance-list {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            margin-top: 12px;
-        }
-        .fi-item {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-        .fi-item .name {
-            min-width: 100px;
-            font-size: 13px;
-            font-weight: 500;
-        }
-        .fi-item .bar-bg {
-            flex: 1;
-            height: 20px;
-            background: var(--bg);
-            border-radius: 4px;
-            overflow: hidden;
-        }
-        .fi-item .bar-fill {
-            height: 100%;
-            border-radius: 4px;
-            transition: width 0.5s;
-        }
-        .fi-item .pct {
-            min-width: 50px;
-            text-align: right;
-            font-size: 13px;
-            font-weight: 600;
-        }
-        .checkbox-group {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 12px;
-        }
-        .checkbox-group input[type="checkbox"] {
-            accent-color: var(--primary);
-            width: 16px;
-            height: 16px;
-        }
-        .checkbox-group label { font-size: 14px; }
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-        .spinner {
-            width: 20px;
-            height: 20px;
-            border: 2px solid var(--border);
-            border-top-color: var(--primary);
-            border-radius: 50%;
-            animation: spin 0.6s linear infinite;
-            display: inline-block;
-        }
-        .training-status {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 12px 16px;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: 500;
-        }
+        .model-arch { font-family: "SF Mono", "Fira Code", monospace; background: #1e293b; color: #e2e8f0; padding: 20px; border-radius: 8px; font-size: 13px; line-height: 1.8; overflow-x: auto; }
+        .model-arch .ln { color: #93c5fd; }
+        .model-arch .sz { color: #86efac; }
+        .model-arch .act { color: #fbbf24; }
+        .result-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .result-summary .item { padding: 16px; background: var(--bg); border-radius: 8px; }
+        .result-summary .item .val { font-size: 20px; font-weight: 700; color: var(--primary); }
+        .result-summary .item .lbl { font-size: 12px; color: var(--text-light); margin-top: 2px; }
+        .table-wrapper { overflow-x: auto; }
+        .fi-item { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+        .fi-item .name { min-width: 80px; font-size: 13px; font-weight: 500; }
+        .fi-item .bar-bg { flex: 1; height: 20px; background: var(--bg); border-radius: 4px; overflow: hidden; }
+        .fi-item .bar-fill { height: 100%; border-radius: 4px; transition: width 0.5s; }
+        .fi-item .pct { min-width: 50px; text-align: right; font-size: 13px; font-weight: 600; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .spinner { width: 20px; height: 20px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.6s linear infinite; display: inline-block; }
+        .training-status { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; }
         .training-status.running { background: #eff6ff; color: var(--primary); }
         .training-status.done { background: var(--success-bg); color: var(--success); }
         .training-status.stopped { background: var(--warning-bg); color: var(--warning); }
-        .result-summary {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 12px;
-            margin-bottom: 16px;
-        }
-        .result-summary .item {
-            padding: 16px;
-            background: var(--bg);
-            border-radius: 8px;
-        }
-        .result-summary .item .val {
-            font-size: 20px;
-            font-weight: 700;
-            color: var(--primary);
-        }
-        .result-summary .item .lbl {
-            font-size: 12px;
-            color: var(--text-light);
-            margin-top: 2px;
-        }
-        .table-wrapper { overflow-x: auto; }
     </style>
 </head>
 <body>
 <div class="app">
     <header>
-        <h1>🧬 基因匹配预测系统</h1>
-        <p>基于神经网络的人员匹配预测工具 — 导入Excel训练集进行模型训练，导入测试集进行匹配预测</p>
+        <h1>🧬 基因定位预测系统</h1>
+        <p>基于1D-CNN的回归模型 — 通过候选人员遗传数据预测目标人员经纬度</p>
     </header>
-
     <div class="tabs">
         <button class="tab active" data-tab="train">📚 训练</button>
         <button class="tab" data-tab="predict">🎯 预测</button>
         <button class="tab" data-tab="model">⚙️ 模型</button>
     </div>
 
-    <!-- ==================== 训练标签页 ==================== -->
     <div class="tab-content active" id="tab-train">
         <div class="card">
-            <h3><span class="icon">📋</span> 列映射说明</h3>
+            <h3>📋 数据格式说明</h3>
             <div class="column-mapping">
-                <div class="item"><span class="col-letter">G</span> 年龄</div>
                 <div class="item"><span class="col-letter">I</span> 厘摩距离</div>
                 <div class="item"><span class="col-letter">J</span> 匹配级别</div>
-                <div class="item"><span class="col-letter">K</span> 籍贯</div>
                 <div class="item"><span class="col-letter">L</span> 经度</div>
                 <div class="item"><span class="col-letter">M</span> 纬度</div>
             </div>
             <div class="alert alert-info">
-                数据格式：第1行为真实匹配数据（训练目标），第2行为目标人员数据，第3行起为候选人员数据。模型将学习从候选人员中识别真实匹配。
-            </div>
-            <div class="checkbox-group">
-                <input type="checkbox" id="hasHeader">
-                <label for="hasHeader">第一行为表头（勾选后第1行作为表头，第2行为真实匹配，第3行为目标人员，第4行起为候选人员）</label>
+                <strong>数据格式：</strong>第1行=表头，第2行=目标人员（训练目标为其经纬度），第3行起=候选人员。<br>
+                <strong>模型目标：</strong>通过候选人员的[厘摩距离、匹配级别、经度、纬度]预测目标人员的[经度、纬度]。
             </div>
         </div>
-
         <div class="card">
-            <h3><span class="icon">📁</span> 导入训练数据</h3>
+            <h3>📁 导入训练数据（多个含目标人员的Excel）</h3>
             <div class="upload-zone" id="trainUploadZone">
                 <span class="icon">📂</span>
                 <p>拖拽Excel文件到此处，或点击选择文件</p>
-                <span class="hint">支持 .xlsx / .xls 格式，可同时选择多个文件</span>
+                <span class="hint">支持 .xlsx / .xls，可同时选择多个文件</span>
                 <input type="file" id="trainFileInput" multiple accept=".xlsx,.xls" style="display:none">
             </div>
             <div class="file-list" id="trainFileList"></div>
         </div>
-
         <div class="card">
-            <h3><span class="icon">👁️</span> 数据预览</h3>
-            <div id="dataPreview">
-                <div class="empty-state">
-                    <span class="icon">📊</span>
-                    <p>请先导入训练数据</p>
-                </div>
-            </div>
+            <h3>👁️ 数据预览</h3>
+            <div id="dataPreview"><div class="empty-state"><span class="icon">📊</span><p>请先导入训练数据</p></div></div>
         </div>
-
         <div class="card">
-            <h3><span class="icon">🔧</span> 训练参数</h3>
+            <h3>🔧 训练参数</h3>
             <div class="params-grid">
-                <div class="param-group">
-                    <label>学习率</label>
-                    <div class="range-row">
-                        <input type="range" id="learningRate" min="0.0001" max="0.1" step="0.0001" value="0.01">
-                        <span class="range-val" id="lrVal">0.01</span>
-                    </div>
-                </div>
-                <div class="param-group">
-                    <label>训练轮次 (Epochs)</label>
-                    <input type="number" id="epochs" value="200" min="10" max="5000" step="10">
-                </div>
-                <div class="param-group">
-                    <label>批量大小 (Batch Size)</label>
-                    <input type="number" id="batchSize" value="16" min="1" max="128" step="1">
-                </div>
-                <div class="param-group">
-                    <label>动量 (Momentum)</label>
-                    <div class="range-row">
-                        <input type="range" id="momentum" min="0" max="0.99" step="0.01" value="0.9">
-                        <span class="range-val" id="momVal">0.9</span>
-                    </div>
-                </div>
-                <div class="param-group">
-                    <label>L2正则化系数</label>
-                    <div class="range-row">
-                        <input type="range" id="l2Lambda" min="0" max="0.01" step="0.0001" value="0.001">
-                        <span class="range-val" id="l2Val">0.001</span>
-                    </div>
-                </div>
-                <div class="param-group">
-                    <label>早停耐心值 (Patience)</label>
-                    <input type="number" id="patience" value="20" min="5" max="100" step="5">
-                </div>
+                <div class="param-group"><label>学习率</label><div class="range-row"><input type="range" id="learningRate" min="0.0001" max="0.1" step="0.0001" value="0.005"><span class="range-val" id="lrVal">0.0050</span></div></div>
+                <div class="param-group"><label>训练轮次 (Epochs)</label><input type="number" id="epochs" value="300" min="10" max="5000" step="10"></div>
+                <div class="param-group"><label>动量 (Momentum)</label><div class="range-row"><input type="range" id="momentum" min="0" max="0.99" step="0.01" value="0.9"><span class="range-val" id="momVal">0.90</span></div></div>
+                <div class="param-group"><label>L2正则化</label><div class="range-row"><input type="range" id="l2Lambda" min="0" max="0.01" step="0.0001" value="0.0005"><span class="range-val" id="l2Val">0.0005</span></div></div>
+                <div class="param-group"><label>早停耐心值</label><input type="number" id="patience" value="30" min="5" max="200" step="5"></div>
+                <div class="param-group"><label>数据增强倍数</label><input type="number" id="augFactor" value="10" min="1" max="50" step="1"></div>
+                <div class="param-group"><label>最大候选人数</label><input type="number" id="maxCand" value="30" min="5" max="100" step="5"></div>
             </div>
             <div class="btn-group">
                 <button class="btn btn-primary" id="btnTrain" disabled>🚀 开始训练</button>
@@ -576,113 +164,79 @@
                 <button class="btn btn-secondary" id="btnResetModel">🔄 重置模型</button>
             </div>
         </div>
-
         <div class="card" id="trainingProgressCard" style="display:none">
-            <h3><span class="icon">📈</span> 训练进度</h3>
+            <h3>📈 训练进度</h3>
             <div id="trainingStatus"></div>
             <div class="progress-bar"><div class="fill" id="trainProgressFill" style="width:0%"></div></div>
             <div class="metrics-grid" id="trainMetrics"></div>
-            <div class="chart-container">
-                <canvas id="lossChart"></canvas>
-            </div>
+            <div class="chart-container"><canvas id="lossChart"></canvas></div>
         </div>
     </div>
 
-    <!-- ==================== 预测标签页 ==================== -->
     <div class="tab-content" id="tab-predict">
         <div class="card">
-            <h3><span class="icon">📁</span> 导入测试数据</h3>
+            <h3>📁 导入测试数据</h3>
             <div class="upload-zone" id="testUploadZone">
                 <span class="icon">📂</span>
                 <p>拖拽测试Excel文件到此处，或点击选择文件</p>
-                <span class="hint">支持 .xlsx / .xls 格式，选择单个文件</span>
+                <span class="hint">支持 .xlsx / .xls</span>
                 <input type="file" id="testFileInput" accept=".xlsx,.xls" style="display:none">
             </div>
             <div class="file-list" id="testFileList"></div>
         </div>
-
         <div class="card">
-            <h3><span class="icon">🎯</span> 预测控制</h3>
-            <div class="threshold-section">
-                <label>置信阈值：</label>
-                <input type="range" id="confidenceThreshold" min="0" max="1" step="0.01" value="0.5">
-                <span class="val" id="thresholdVal">0.50</span>
+            <h3>🎯 预测控制</h3>
+            <div style="display:flex;align-items:center;gap:16px;padding:16px;background:var(--bg);border-radius:8px;margin-bottom:16px;">
+                <label style="font-weight:500;white-space:nowrap;">置信阈值(km)：</label>
+                <input type="range" id="confThreshold" min="1" max="500" step="1" value="50" style="flex:1;accent-color:var(--primary);">
+                <span id="confThVal" style="font-weight:700;color:var(--primary);min-width:60px;">50 km</span>
             </div>
             <div class="btn-group">
                 <button class="btn btn-primary" id="btnPredict" disabled>🎯 开始预测</button>
                 <button class="btn btn-success" id="btnExport" style="display:none">📥 导出结果</button>
             </div>
         </div>
-
         <div class="card" id="predictionResultsCard" style="display:none">
-            <h3><span class="icon">📊</span> 预测结果</h3>
-            <div id="targetPersonInfo" style="margin-bottom:16px;"></div>
+            <h3>📊 预测结果</h3>
+            <div id="targetInfo" style="margin-bottom:16px;"></div>
             <div class="result-summary" id="resultSummary"></div>
-            <div id="predictionStats" style="margin-bottom:16px;"></div>
+            <div id="predStats" style="margin-bottom:16px;"></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
-                <div class="chart-container" style="height:220px;">
-                    <canvas id="confDistChart"></canvas>
-                </div>
-                <div class="chart-container" style="height:220px;">
-                    <canvas id="featureCompareChart"></canvas>
-                </div>
+                <div class="chart-container" style="height:250px;"><canvas id="scatterChart"></canvas></div>
+                <div class="chart-container" style="height:250px;"><canvas id="ensembleChart"></canvas></div>
             </div>
             <div class="table-wrapper">
-                <table class="data-table" id="predictionTable">
-                    <thead>
-                        <tr>
-                            <th>排名</th>
-                            <th>Excel行号</th>
-                            <th>年龄</th>
-                            <th>厘摩距离</th>
-                            <th>匹配级别</th>
-                            <th>籍贯</th>
-                            <th>经度</th>
-                            <th>纬度</th>
-                            <th>置信度</th>
-                            <th>状态</th>
-                        </tr>
-                    </thead>
-                    <tbody id="predictionTableBody"></tbody>
+                <table class="data-table" id="candidateTable">
+                    <thead><tr><th>序号</th><th>Excel行</th><th>厘摩距离</th><th>匹配级别</th><th>经度</th><th>纬度</th><th>与预测点距离(km)</th></tr></thead>
+                    <tbody id="candidateTableBody"></tbody>
                 </table>
             </div>
         </div>
     </div>
 
-    <!-- ==================== 模型标签页 ==================== -->
     <div class="tab-content" id="tab-model">
         <div class="card">
-            <h3><span class="icon">🏗️</span> 模型架构</h3>
+            <h3>🏗️ CNN模型架构</h3>
             <div class="model-arch" id="modelArch">
-                <span class="layer-name">Input</span>   → <span class="layer-size">8</span>  特征<br>
-                <span class="layer-name">Hidden-1</span> → <span class="layer-size">32</span> <span class="layer-act">ReLU</span><br>
-                <span class="layer-name">Hidden-2</span> → <span class="layer-size">16</span> <span class="layer-act">ReLU</span><br>
-                <span class="layer-name">Output</span>   → <span class="layer-size">1</span>  <span class="layer-act">Sigmoid</span>
+                <span class="ln">Input</span>     → <span class="sz">(4, max_cand)</span>  [厘摩,级别,经度,纬度]<br>
+                <span class="ln">Conv1D</span>    → <span class="sz">(16, L-2)</span>     kernel=3 <span class="act">ReLU</span><br>
+                <span class="ln">Conv1D</span>    → <span class="sz">(32, L-4)</span>     kernel=3 <span class="act">ReLU</span><br>
+                <span class="ln">Conv1D</span>    → <span class="sz">(64, L-6)</span>     kernel=3 <span class="act">ReLU</span><br>
+                <span class="ln">GlobalAvgPool</span> → <span class="sz">(64,)</span><br>
+                <span class="ln">Dense</span>     → <span class="sz">(32,)</span>         <span class="act">ReLU</span><br>
+                <span class="ln">Dense</span>     → <span class="sz">(2,)</span>          [经度, 纬度]
             </div>
         </div>
-
         <div class="card">
-            <h3><span class="icon">📊</span> 特征重要性</h3>
-            <div class="feature-importance-list" id="featureImportance">
-                <div class="empty-state">
-                    <span class="icon">📊</span>
-                    <p>训练模型后显示特征重要性</p>
-                </div>
-            </div>
+            <h3>📊 特征重要性</h3>
+            <div id="featureImportance"><div class="empty-state"><span class="icon">📊</span><p>训练后显示</p></div></div>
         </div>
-
         <div class="card">
-            <h3><span class="icon">📋</span> 训练统计</h3>
-            <div id="trainingStats">
-                <div class="empty-state">
-                    <span class="icon">📋</span>
-                    <p>尚未进行训练</p>
-                </div>
-            </div>
+            <h3>📋 训练统计</h3>
+            <div id="trainingStats"><div class="empty-state"><span class="icon">📋</span><p>尚未训练</p></div></div>
         </div>
-
         <div class="card">
-            <h3><span class="icon">💾</span> 模型管理</h3>
+            <h3>💾 模型管理</h3>
             <div class="btn-group">
                 <button class="btn btn-primary" id="btnSaveModel" disabled>💾 保存模型</button>
                 <button class="btn btn-secondary" id="btnLoadModel">📂 加载模型</button>
@@ -693,35 +247,23 @@
 </div>
 
 <script>
-const COL = { AGE: 6, CM: 8, LEVEL: 9, NATIVE: 10, LON: 11, LAT: 12 };
-const FEATURE_NAMES = ['年龄', '厘摩距离', '匹配级别', '籍贯匹配', '经度', '纬度', '年龄差', '地理距离'];
+const COL = { CM: 8, LEVEL: 9, LON: 11, LAT: 12 };
+const INPUT_FEATURES = ['厘摩距离', '匹配级别', '经度', '纬度'];
 
 const state = {
     trainingFiles: [],
-    trainingExamples: [],
     testFile: null,
     testData: null,
     model: null,
     normParams: null,
+    targetNorm: null,
     isTraining: false,
     shouldStop: false,
     lossHistory: [],
     valLossHistory: [],
-    predictions: [],
-    confidenceThreshold: 0.5,
-    hasHeader: false,
+    predictions: null,
     trainStats: null
 };
-
-function haversine(lat1, lon1, lat2, lon2) {
-    const R = 6371;
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a = Math.sin(dLat / 2) ** 2 +
-              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-              Math.sin(dLon / 2) ** 2;
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
 
 function parseNum(v) {
     if (v === null || v === undefined || v === '') return NaN;
@@ -729,271 +271,350 @@ function parseNum(v) {
     return isNaN(n) ? NaN : n;
 }
 
-function safeDiv(a, b) {
-    return b === 0 ? 0 : a / b;
+function haversine(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 function extractRowData(row) {
     if (!row || row.length <= COL.LAT) return null;
     return {
-        age: parseNum(row[COL.AGE]),
         cm: parseNum(row[COL.CM]),
         level: parseNum(row[COL.LEVEL]),
-        native: row[COL.NATIVE] != null ? String(row[COL.NATIVE]).trim() : '',
         lon: parseNum(row[COL.LON]),
         lat: parseNum(row[COL.LAT])
     };
 }
 
-function computeFeatures(candidate, target) {
-    const sameNative = (candidate.native && target.native && candidate.native === target.native) ? 1 : 0;
-    const ageDiff = Math.abs((isNaN(candidate.age) ? 0 : candidate.age) - (isNaN(target.age) ? 0 : target.age));
-    let geoDist = 0;
-    if (!isNaN(candidate.lat) && !isNaN(candidate.lon) && !isNaN(target.lat) && !isNaN(target.lon)) {
-        geoDist = haversine(candidate.lat, candidate.lon, target.lat, target.lon);
-    }
-    return [
-        isNaN(candidate.age) ? 0 : candidate.age,
-        isNaN(candidate.cm) ? 0 : candidate.cm,
-        isNaN(candidate.level) ? 0 : candidate.level,
-        sameNative,
-        isNaN(candidate.lon) ? 0 : candidate.lon,
-        isNaN(candidate.lat) ? 0 : candidate.lat,
-        ageDiff,
-        geoDist
-    ];
-}
-
-function computeNormParams(allFeatures) {
-    const n = allFeatures.length;
-    if (n === 0) return null;
-    const dim = allFeatures[0].length;
-    const means = new Array(dim).fill(0);
-    const stds = new Array(dim).fill(0);
-    for (const f of allFeatures) {
-        for (let i = 0; i < dim; i++) means[i] += f[i];
-    }
-    for (let i = 0; i < dim; i++) means[i] /= n;
-    for (const f of allFeatures) {
-        for (let i = 0; i < dim; i++) stds[i] += (f[i] - means[i]) ** 2;
-    }
-    for (let i = 0; i < dim; i++) stds[i] = Math.sqrt(stds[i] / n) || 1;
-    return { means, stds };
-}
-
-function normalizeFeatures(features, params) {
-    if (!params) return features;
-    return features.map(f => f.map((v, i) => (v - params.means[i]) / params.stds[i]));
-}
-
-function shuffleArray(arr) {
-    const a = arr.slice();
-    for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
-}
-
-class NeuralNetwork {
-    constructor(layers) {
-        this.layers = layers;
-        this.weights = [];
-        this.biases = [];
-        this.velW = [];
-        this.velB = [];
-        for (let i = 0; i < layers.length - 1; i++) {
-            const fanIn = layers[i], fanOut = layers[i + 1];
-            const scale = Math.sqrt(2.0 / fanIn);
-            const w = [];
-            for (let r = 0; r < fanIn; r++) {
-                const row = [];
-                for (let c = 0; c < fanOut; c++) row.push((Math.random() * 2 - 1) * scale);
-                w.push(row);
-            }
-            this.weights.push(w);
-            this.biases.push(new Array(fanOut).fill(0));
-            this.velW.push(Array.from({ length: fanIn }, () => new Array(fanOut).fill(0)));
-            this.velB.push(new Array(fanOut).fill(0));
-        }
-    }
-
-    forward(input) {
-        this.activations = [input.slice()];
-        this.zValues = [];
-        let cur = input.slice();
-        for (let l = 0; l < this.weights.length; l++) {
-            const w = this.weights[l], b = this.biases[l];
-            const fanOut = w[0].length;
-            const z = new Array(fanOut);
-            for (let j = 0; j < fanOut; j++) {
-                let s = b[j];
-                for (let i = 0; i < cur.length; i++) s += cur[i] * w[i][j];
-                z[j] = s;
-            }
-            this.zValues.push(z);
-            if (l < this.weights.length - 1) {
-                cur = z.map(v => Math.max(0, v));
-            } else {
-                cur = z.map(v => 1 / (1 + Math.exp(-Math.max(-500, Math.min(500, v)))));
-            }
-            this.activations.push(cur);
-        }
-        return cur;
-    }
-
-    backward(target, classWeight) {
-        const L = this.weights.length;
-        const deltas = new Array(L);
-        const outAct = this.activations[L];
-        const outDelta = outAct.map((a, i) => (a - target[i]) * classWeight);
-        deltas[L - 1] = outDelta;
-        for (let l = L - 2; l >= 0; l--) {
-            const wNext = this.weights[l + 1];
-            const dNext = deltas[l + 1];
-            const z = this.zValues[l];
-            const delta = new Array(z.length);
-            for (let i = 0; i < z.length; i++) {
-                let s = 0;
-                for (let j = 0; j < dNext.length; j++) s += dNext[j] * wNext[i][j];
-                delta[i] = s * (z[i] > 0 ? 1 : 0);
-            }
-            deltas[l] = delta;
-        }
-        return deltas;
-    }
-
-    updateWeights(deltas, lr, momentum, l2Lambda) {
-        for (let l = 0; l < this.weights.length; l++) {
-            const act = this.activations[l];
-            const d = deltas[l];
-            for (let i = 0; i < this.weights[l].length; i++) {
-                for (let j = 0; j < this.weights[l][i].length; j++) {
-                    const grad = d[j] * act[i] + l2Lambda * this.weights[l][i][j];
-                    this.velW[l][i][j] = momentum * this.velW[l][i][j] - lr * grad;
-                    this.weights[l][i][j] += this.velW[l][i][j];
-                }
-            }
-            for (let j = 0; j < this.biases[l].length; j++) {
-                this.velB[l][j] = momentum * this.velB[l][j] - lr * d[j];
-                this.biases[l][j] += this.velB[l][j];
-            }
-        }
-    }
-
-    predict(input) {
-        let cur = input.slice();
-        for (let l = 0; l < this.weights.length; l++) {
-            const w = this.weights[l], b = this.biases[l];
-            const fanOut = w[0].length;
-            const z = new Array(fanOut);
-            for (let j = 0; j < fanOut; j++) {
-                let s = b[j];
-                for (let i = 0; i < cur.length; i++) s += cur[i] * w[i][j];
-                z[j] = s;
-            }
-            if (l < this.weights.length - 1) {
-                cur = z.map(v => Math.max(0, v));
-            } else {
-                cur = z.map(v => 1 / (1 + Math.exp(-Math.max(-500, Math.min(500, v)))));
-            }
-        }
-        return cur;
-    }
-
-    computeLoss(inputs, labels, classWeights) {
-        let totalLoss = 0;
-        for (let i = 0; i < inputs.length; i++) {
-            const out = this.predict(inputs[i]);
-            const cw = classWeights ? (labels[i][0] === 1 ? classWeights.pos : classWeights.neg) : 1;
-            const a = Math.max(1e-10, Math.min(1 - 1e-10, out[0]));
-            totalLoss += -cw * (labels[i][0] * Math.log(a) + (1 - labels[i][0]) * Math.log(1 - a));
-        }
-        return totalLoss / inputs.length;
-    }
-
-    save() {
-        return JSON.stringify({
-            layers: this.layers,
-            weights: this.weights,
-            biases: this.biases
-        });
-    }
-
-    load(json) {
-        const data = JSON.parse(json);
-        this.layers = data.layers;
-        this.weights = data.weights;
-        this.biases = data.biases;
-        this.velW = [];
-        this.velB = [];
-        for (let i = 0; i < data.layers.length - 1; i++) {
-            this.velW.push(Array.from({ length: data.layers[i] }, () => new Array(data.layers[i + 1]).fill(0)));
-            this.velB.push(new Array(data.layers[i + 1]).fill(0));
-        }
-    }
-}
-
-async function parseExcelFile(file) {
+function parseExcelFile(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = (e) => {
             try {
                 const wb = XLSX.read(e.target.result, { type: 'array' });
                 const ws = wb.Sheets[wb.SheetNames[0]];
-                const data = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-                resolve(data);
-            } catch (err) {
-                reject(err);
-            }
+                resolve(XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }));
+            } catch (err) { reject(err); }
         };
         reader.onerror = reject;
         reader.readAsArrayBuffer(file);
     });
 }
 
-function buildTrainingExamples(fileDataList) {
-    const examples = [];
-    for (const fileData of fileDataList) {
-        const offset = state.hasHeader ? 1 : 0;
-        if (fileData.length < offset + 3) continue;
-        const truthRow = extractRowData(fileData[offset]);
-        const targetRow = extractRowData(fileData[offset + 1]);
-        if (!truthRow || !targetRow) continue;
-        const truthFeatures = computeFeatures(truthRow, targetRow);
-        examples.push({ features: truthFeatures, label: 1, rowData: truthRow, targetData: targetRow });
-        for (let i = offset + 2; i < fileData.length; i++) {
-            const candRow = extractRowData(fileData[i]);
-            if (!candRow) continue;
-            const candFeatures = computeFeatures(candRow, targetRow);
-            examples.push({ features: candFeatures, label: 0, rowData: candRow, targetData: targetRow });
-        }
+function parseTrainingFile(data) {
+    if (data.length < 3) return null;
+    const target = extractRowData(data[1]);
+    if (!target || isNaN(target.lon) || isNaN(target.lat)) return null;
+    const candidates = [];
+    for (let i = 2; i < data.length; i++) {
+        const c = extractRowData(data[i]);
+        if (c && !isNaN(c.cm)) candidates.push({ ...c, excelRow: i + 1 });
     }
-    return examples;
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => a.cm - b.cm);
+    return { target, candidates };
 }
 
-function buildTestExamples(fileData) {
-    const offset = state.hasHeader ? 1 : 0;
-    if (fileData.length < offset + 3) return null;
-    const truthRow = extractRowData(fileData[offset]);
-    const targetRow = extractRowData(fileData[offset + 1]);
-    if (!targetRow) return null;
+function parseTestFile(data) {
+    if (data.length < 3) return null;
+    const target = extractRowData(data[1]);
     const candidates = [];
-    for (let i = offset + 2; i < fileData.length; i++) {
-        const candRow = extractRowData(fileData[i]);
-        if (!candRow) continue;
-        const candFeatures = computeFeatures(candRow, targetRow);
-        candidates.push({
-            features: candFeatures,
-            rowData: candRow,
-            excelRow: i + 1
+    for (let i = 2; i < data.length; i++) {
+        const c = extractRowData(data[i]);
+        if (c && !isNaN(c.cm)) candidates.push({ ...c, excelRow: i + 1 });
+    }
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => a.cm - b.cm);
+    return { target, candidates };
+}
+
+function buildInputMatrix(candidates, maxCand) {
+    const mat = [[], [], [], []];
+    for (let i = 0; i < maxCand; i++) {
+        const c = i < candidates.length ? candidates[i] : candidates[candidates.length - 1];
+        mat[0].push(isNaN(c.cm) ? 0 : c.cm);
+        mat[1].push(isNaN(c.level) ? 0 : c.level);
+        mat[2].push(isNaN(c.lon) ? 0 : c.lon);
+        mat[3].push(isNaN(c.lat) ? 0 : c.lat);
+    }
+    return mat;
+}
+
+function augmentSample(parsed, maxCand) {
+    const samples = [];
+    const { target, candidates } = parsed;
+    const inputAll = buildInputMatrix(candidates, maxCand);
+    samples.push({ input: inputAll, target: [target.lon, target.lat], validLen: Math.min(candidates.length, maxCand) });
+
+    for (let aug = 0; aug < 9; aug++) {
+        const ratio = 0.5 + Math.random() * 0.5;
+        const count = Math.max(3, Math.floor(candidates.length * ratio));
+        const shuffled = [...candidates].sort(() => Math.random() - 0.5);
+        const subset = shuffled.slice(0, count).sort((a, b) => a.cm - b.cm);
+        const input = buildInputMatrix(subset, maxCand);
+        const noise = (x, scale) => x + (Math.random() - 0.5) * scale;
+        for (let ch = 0; ch < 4; ch++) {
+            for (let j = 0; j < input[ch].length; j++) {
+                const scales = [50, 0.3, 1, 1];
+                input[ch][j] = noise(input[ch][j], scales[ch]);
+            }
+        }
+        samples.push({ input, target: [target.lon, target.lat], validLen: Math.min(count, maxCand) });
+    }
+    return samples;
+}
+
+function computeNormParams(allSamples) {
+    let cmVals = [], lvVals = [], lonVals = [], latVals = [], tLon = [], tLat = [];
+    for (const s of allSamples) {
+        for (let j = 0; j < s.validLen; j++) {
+            cmVals.push(s.input[0][j]);
+            lvVals.push(s.input[1][j]);
+            lonVals.push(s.input[2][j]);
+            latVals.push(s.input[3][j]);
+        }
+        tLon.push(s.target[0]);
+        tLat.push(s.target[1]);
+    }
+    const stat = (arr) => {
+        const m = arr.reduce((a, b) => a + b, 0) / arr.length;
+        const s = Math.sqrt(arr.reduce((a, b) => a + (b - m) ** 2, 0) / arr.length) || 1;
+        return { mean: m, std: s };
+    };
+    return {
+        input: [stat(cmVals), stat(lvVals), stat(lonVals), stat(latVals)],
+        target: [stat(tLon), stat(tLat)]
+    };
+}
+
+function normalizeInput(input, params) {
+    return input.map((ch, i) => ch.map(v => (v - params.input[i].mean) / params.input[i].std));
+}
+
+function normalizeTarget(target, params) {
+    return target.map((v, i) => (v - params.target[i].mean) / params.target[i].std);
+}
+
+function denormalizeTarget(normTarget, params) {
+    return normTarget.map((v, i) => v * params.target[i].std + params.target[i].mean);
+}
+
+class Conv1D {
+    constructor(inCh, outCh, kernelSize) {
+        this.inCh = inCh; this.outCh = outCh; this.ks = kernelSize;
+        const scale = Math.sqrt(2.0 / (inCh * kernelSize));
+        this.w = Array.from({ length: outCh }, () =>
+            Array.from({ length: inCh }, () =>
+                Array.from({ length: kernelSize }, () => (Math.random() * 2 - 1) * scale)
+            )
+        );
+        this.b = new Array(outCh).fill(0);
+        this.vw = Array.from({ length: outCh }, () =>
+            Array.from({ length: inCh }, () => new Array(kernelSize).fill(0))
+        );
+        this.vb = new Array(outCh).fill(0);
+    }
+    forward(input) {
+        this.input = input;
+        const L = input[0].length, Lout = L - this.ks + 1;
+        const out = Array.from({ length: this.outCh }, () => new Array(Lout).fill(0));
+        for (let oc = 0; oc < this.outCh; oc++) {
+            for (let j = 0; j < Lout; j++) {
+                let s = this.b[oc];
+                for (let ic = 0; ic < this.inCh; ic++)
+                    for (let k = 0; k < this.ks; k++)
+                        s += this.w[oc][ic][k] * input[ic][j + k];
+                out[oc][j] = s;
+            }
+        }
+        return out;
+    }
+    backward(gradOut) {
+        const L = this.input[0].length, Lout = gradOut[0].length;
+        this.gw = Array.from({ length: this.outCh }, () =>
+            Array.from({ length: this.inCh }, () => new Array(this.ks).fill(0))
+        );
+        this.gb = new Array(this.outCh).fill(0);
+        const gradIn = Array.from({ length: this.inCh }, () => new Array(L).fill(0));
+        for (let oc = 0; oc < this.outCh; oc++) {
+            for (let j = 0; j < Lout; j++) {
+                this.gb[oc] += gradOut[oc][j];
+                for (let ic = 0; ic < this.inCh; ic++)
+                    for (let k = 0; k < this.ks; k++) {
+                        this.gw[oc][ic][k] += gradOut[oc][j] * this.input[ic][j + k];
+                        gradIn[ic][j + k] += gradOut[oc][j] * this.w[oc][ic][k];
+                    }
+            }
+        }
+        return gradIn;
+    }
+    update(lr, mom, l2) {
+        for (let oc = 0; oc < this.outCh; oc++) {
+            for (let ic = 0; ic < this.inCh; ic++)
+                for (let k = 0; k < this.ks; k++) {
+                    const g = this.gw[oc][ic][k] + l2 * this.w[oc][ic][k];
+                    this.vw[oc][ic][k] = mom * this.vw[oc][ic][k] - lr * g;
+                    this.w[oc][ic][k] += this.vw[oc][ic][k];
+                }
+            this.vb[oc] = mom * this.vb[oc] - lr * this.gb[oc];
+            this.b[oc] += this.vb[oc];
+        }
+    }
+    save() { return { inCh: this.inCh, outCh: this.outCh, ks: this.ks, w: this.w, b: this.b }; }
+    load(d) { this.w = d.w; this.b = d.b; this.inCh = d.inCh; this.outCh = d.outCh; this.ks = d.ks; }
+}
+
+class DenseLayer {
+    constructor(inN, outN) {
+        this.inN = inN; this.outN = outN;
+        const scale = Math.sqrt(2.0 / inN);
+        this.w = Array.from({ length: inN }, () =>
+            Array.from({ length: outN }, () => (Math.random() * 2 - 1) * scale)
+        );
+        this.b = new Array(outN).fill(0);
+        this.vw = Array.from({ length: inN }, () => new Array(outN).fill(0));
+        this.vb = new Array(outN).fill(0);
+    }
+    forward(input) {
+        this.input = input;
+        const out = new Array(this.outN).fill(0);
+        for (let j = 0; j < this.outN; j++) {
+            let s = this.b[j];
+            for (let i = 0; i < this.inN; i++) s += input[i] * this.w[i][j];
+            out[j] = s;
+        }
+        return out;
+    }
+    backward(gradOut) {
+        this.gw = Array.from({ length: this.inN }, () => new Array(this.outN).fill(0));
+        this.gb = new Array(this.outN).fill(0);
+        const gradIn = new Array(this.inN).fill(0);
+        for (let j = 0; j < this.outN; j++) {
+            this.gb[j] = gradOut[j];
+            for (let i = 0; i < this.inN; i++) {
+                this.gw[i][j] = this.input[i] * gradOut[j];
+                gradIn[i] += this.w[i][j] * gradOut[j];
+            }
+        }
+        return gradIn;
+    }
+    update(lr, mom, l2) {
+        for (let i = 0; i < this.inN; i++)
+            for (let j = 0; j < this.outN; j++) {
+                const g = this.gw[i][j] + l2 * this.w[i][j];
+                this.vw[i][j] = mom * this.vw[i][j] - lr * g;
+                this.w[i][j] += this.vw[i][j];
+            }
+        for (let j = 0; j < this.outN; j++) {
+            this.vb[j] = mom * this.vb[j] - lr * this.gb[j];
+            this.b[j] += this.vb[j];
+        }
+    }
+    save() { return { inN: this.inN, outN: this.outN, w: this.w, b: this.b }; }
+    load(d) { this.w = d.w; this.b = d.b; this.inN = d.inN; this.outN = d.outN; }
+}
+
+class ReLU1D {
+    forward(input) { this.mask = input.map(ch => ch.map(v => v > 0 ? 1 : 0)); return input.map(ch => ch.map(v => Math.max(0, v))); }
+    backward(grad) { return grad.map((ch, i) => ch.map((v, j) => v * this.mask[i][j])); }
+}
+class ReLU0D {
+    forward(input) { this.mask = input.map(v => v > 0 ? 1 : 0); return input.map(v => Math.max(0, v)); }
+    backward(grad) { return grad.map((v, i) => v * this.mask[i]); }
+}
+
+class GlobalAvgPool1D {
+    constructor() { this.length = 0; }
+    forward(input) {
+        this.length = input[0].length;
+        return input.map(ch => ch.reduce((a, b) => a + b, 0) / ch.length);
+    }
+    backward(grad) {
+        const n = this.length;
+        return grad.map(g => new Array(n).fill(g / n));
+    }
+}
+
+class CNNModel {
+    constructor(maxCand) {
+        this.maxCand = maxCand;
+        const L = maxCand;
+        this.conv1 = new Conv1D(4, 16, 3);
+        this.relu1 = new ReLU1D();
+        this.conv2 = new Conv1D(16, 32, 3);
+        this.relu2 = new ReLU1D();
+        this.conv3 = new Conv1D(32, 64, 3);
+        this.relu3 = new ReLU1D();
+        this.pool = new GlobalAvgPool1D();
+        this.fc1 = new DenseLayer(64, 32);
+        this.relu4 = new ReLU0D();
+        this.fc2 = new DenseLayer(32, 2);
+    }
+    forward(input) {
+        let x = this.conv1.forward(input);
+        x = this.relu1.forward(x);
+        x = this.conv2.forward(x);
+        x = this.relu2.forward(x);
+        x = this.conv3.forward(x);
+        x = this.relu3.forward(x);
+        x = this.pool.forward(x);
+        x = this.fc1.forward(x);
+        x = this.relu4.forward(x);
+        x = this.fc2.forward(x);
+        return x;
+    }
+    backward(grad) {
+        let g = this.fc2.backward(grad);
+        g = this.relu4.backward(g);
+        g = this.fc1.backward(g);
+        g = this.pool.backward(g);
+        g = this.relu3.backward(g);
+        g = this.conv3.backward(g);
+        g = this.relu2.backward(g);
+        g = this.conv2.backward(g);
+        g = this.relu1.backward(g);
+        g = this.conv1.backward(g);
+        return g;
+    }
+    update(lr, mom, l2) {
+        this.conv1.update(lr, mom, l2);
+        this.conv2.update(lr, mom, l2);
+        this.conv3.update(lr, mom, l2);
+        this.fc1.update(lr, mom, l2);
+        this.fc2.update(lr, mom, l2);
+    }
+    predict(input) {
+        let x = this.conv1.forward(input);
+        x = x.map(ch => ch.map(v => Math.max(0, v)));
+        x = this.conv2.forward(x);
+        x = x.map(ch => ch.map(v => Math.max(0, v)));
+        x = this.conv3.forward(x);
+        x = x.map(ch => ch.map(v => Math.max(0, v)));
+        x = this.pool.forward(x);
+        x = this.fc1.forward(x);
+        x = x.map(v => Math.max(0, v));
+        x = this.fc2.forward(x);
+        return x;
+    }
+    save() {
+        return JSON.stringify({
+            maxCand: this.maxCand,
+            conv1: this.conv1.save(), conv2: this.conv2.save(), conv3: this.conv3.save(),
+            fc1: this.fc1.save(), fc2: this.fc2.save()
         });
     }
-    return { target: targetRow, candidates, truthRow };
+    load(json) {
+        const d = JSON.parse(json);
+        this.maxCand = d.maxCand;
+        this.conv1.load(d.conv1); this.conv2.load(d.conv2); this.conv3.load(d.conv3);
+        this.fc1.load(d.fc1); this.fc2.load(d.fc2);
+    }
 }
 
 let lossChart = null;
-
 function initLossChart() {
     const ctx = document.getElementById('lossChart').getContext('2d');
     if (lossChart) lossChart.destroy();
@@ -1002,83 +623,56 @@ function initLossChart() {
         data: {
             labels: [],
             datasets: [
-                {
-                    label: '训练损失',
-                    data: [],
-                    borderColor: '#2563eb',
-                    backgroundColor: 'rgba(37,99,235,0.1)',
-                    fill: true,
-                    tension: 0.3,
-                    pointRadius: 0,
-                    borderWidth: 2
-                },
-                {
-                    label: '验证损失',
-                    data: [],
-                    borderColor: '#ea580c',
-                    backgroundColor: 'rgba(234,88,12,0.1)',
-                    fill: true,
-                    tension: 0.3,
-                    pointRadius: 0,
-                    borderWidth: 2
-                }
+                { label: '训练损失', data: [], borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.1)', fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2 },
+                { label: '验证损失', data: [], borderColor: '#ea580c', backgroundColor: 'rgba(234,88,12,0.1)', fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2 }
             ]
         },
         options: {
-            responsive: true,
-            maintainAspectRatio: false,
+            responsive: true, maintainAspectRatio: false,
             interaction: { mode: 'index', intersect: false },
-            plugins: {
-                legend: { position: 'top' }
-            },
-            scales: {
-                x: { title: { display: true, text: 'Epoch' } },
-                y: { title: { display: true, text: 'Loss' }, beginAtZero: true }
-            }
+            plugins: { legend: { position: 'top' } },
+            scales: { x: { title: { display: true, text: 'Epoch' } }, y: { title: { display: true, text: 'MSE Loss' }, beginAtZero: true } }
         }
     });
 }
 
-function updateLossChart(epoch, trainLoss, valLoss) {
-    if (!lossChart) return;
-    lossChart.data.labels.push(epoch);
-    lossChart.data.datasets[0].data.push(trainLoss);
-    lossChart.data.datasets[1].data.push(valLoss);
-    lossChart.update('none');
+function shuffleArray(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
 }
 
 async function trainModel() {
-    const examples = buildTrainingExamples(state.trainingFiles.map(f => f.data));
-    if (examples.length === 0) {
-        alert('没有有效的训练数据，请检查Excel文件格式。');
-        return;
+    const maxCand = parseInt(document.getElementById('maxCand').value);
+    const allParsed = [];
+    for (const f of state.trainingFiles) {
+        const p = parseTrainingFile(f.data);
+        if (p) allParsed.push(p);
     }
-    state.trainingExamples = examples;
+    if (allParsed.length === 0) { alert('没有有效的训练数据'); return; }
 
-    const posCount = examples.filter(e => e.label === 1).length;
-    const negCount = examples.length - posCount;
-    const classWeights = {
-        pos: examples.length / (2 * posCount) || 1,
-        neg: examples.length / (2 * negCount) || 1
-    };
+    let allSamples = [];
+    for (const p of allParsed) allSamples.push(...augmentSample(p, maxCand));
 
-    const allFeatures = examples.map(e => e.features);
-    state.normParams = computeNormParams(allFeatures);
-    const normFeatures = normalizeFeatures(allFeatures, state.normParams);
+    state.normParams = computeNormParams(allSamples);
 
-    const shuffled = shuffleArray(normFeatures.map((f, i) => ({ f, l: examples[i].label })));
+    for (const s of allSamples) {
+        s.normInput = normalizeInput(s.input, state.normParams);
+        s.normTarget = normalizeTarget(s.target, state.normParams);
+    }
+
+    const shuffled = shuffleArray(allSamples);
     const splitIdx = Math.floor(shuffled.length * 0.8);
     const trainSet = shuffled.slice(0, splitIdx);
     const valSet = shuffled.slice(splitIdx);
 
     const lr = parseFloat(document.getElementById('learningRate').value);
     const totalEpochs = parseInt(document.getElementById('epochs').value);
-    const batchSize = parseInt(document.getElementById('batchSize').value);
-    const momentum = parseFloat(document.getElementById('momentum').value);
-    const l2Lambda = parseFloat(document.getElementById('l2Lambda').value);
+    const mom = parseFloat(document.getElementById('momentum').value);
+    const l2 = parseFloat(document.getElementById('l2Lambda').value);
     const patience = parseInt(document.getElementById('patience').value);
 
-    state.model = new NeuralNetwork([8, 32, 16, 1]);
+    state.model = new CNNModel(maxCand);
     state.isTraining = true;
     state.shouldStop = false;
     state.lossHistory = [];
@@ -1089,112 +683,82 @@ async function trainModel() {
     document.getElementById('btnStopTrain').style.display = 'inline-flex';
     initLossChart();
 
-    let bestValLoss = Infinity;
-    let patienceCounter = 0;
-    let bestWeights = null;
-    let bestBiases = null;
-
-    const decayRate = 0.995;
+    let bestValLoss = Infinity, patienceCounter = 0;
+    let bestState = null;
 
     for (let epoch = 1; epoch <= totalEpochs; epoch++) {
         if (state.shouldStop) break;
-
-        const currentLr = lr * Math.pow(decayRate, epoch);
+        const currentLr = lr * Math.pow(0.997, epoch);
         const trainShuffled = shuffleArray(trainSet);
         let epochLoss = 0;
-        let batchCount = 0;
 
-        for (let b = 0; b < trainShuffled.length; b += batchSize) {
-            const batch = trainShuffled.slice(b, b + batchSize);
-            let batchDeltas = null;
-            let batchLoss = 0;
-
-            for (const sample of batch) {
-                const input = sample.f;
-                const label = [sample.l];
-                const cw = sample.l === 1 ? classWeights.pos : classWeights.neg;
-                const output = state.model.forward(input);
-                const a = Math.max(1e-10, Math.min(1 - 1e-10, output[0]));
-                batchLoss += -cw * (label[0] * Math.log(a) + (1 - label[0]) * Math.log(1 - a));
-                const deltas = state.model.backward(label, cw);
-                if (!batchDeltas) {
-                    batchDeltas = deltas.map(d => d.map(v => v / batch.length));
-                } else {
-                    for (let l = 0; l < deltas.length; l++) {
-                        for (let i = 0; i < deltas[l].length; i++) {
-                            batchDeltas[l][i] += deltas[l][i] / batch.length;
-                        }
-                    }
-                }
-            }
-            state.model.updateWeights(batchDeltas, currentLr, momentum, l2Lambda);
-            epochLoss += batchLoss / batch.length;
-            batchCount++;
+        for (const sample of trainShuffled) {
+            const pred = state.model.forward(sample.normInput);
+            const err = [pred[0] - sample.normTarget[0], pred[1] - sample.normTarget[1]];
+            epochLoss += err[0] ** 2 + err[1] ** 2;
+            const grad = [err[0], err[1]];
+            state.model.backward(grad);
+            state.model.update(currentLr, mom, l2);
         }
+        const trainLoss = epochLoss / trainSet.length;
 
-        const trainLoss = epochLoss / batchCount;
         let valLoss = 0;
-        if (valSet.length > 0) {
-            valLoss = state.model.computeLoss(
-                valSet.map(v => v.f),
-                valSet.map(v => [v.l]),
-                classWeights
-            );
+        for (const s of valSet) {
+            const p = state.model.predict(s.normInput);
+            valLoss += (p[0] - s.normTarget[0]) ** 2 + (p[1] - s.normTarget[1]) ** 2;
         }
+        valLoss = valSet.length > 0 ? valLoss / valSet.length : 0;
 
         state.lossHistory.push(trainLoss);
         state.valLossHistory.push(valLoss);
 
-        if (epoch % 5 === 0 || epoch === 1) {
-            updateLossChart(epoch, trainLoss, valLoss);
+        if (epoch % 3 === 0 || epoch === 1) {
+            lossChart.data.labels.push(epoch);
+            lossChart.data.datasets[0].data.push(trainLoss);
+            lossChart.data.datasets[1].data.push(valLoss);
+            lossChart.update('none');
         }
 
         const pct = (epoch / totalEpochs * 100).toFixed(1);
         document.getElementById('trainProgressFill').style.width = pct + '%';
         document.getElementById('trainingStatus').innerHTML =
-            `<div class="training-status running"><span class="spinner"></span> 训练中... Epoch ${epoch}/${totalEpochs} | 学习率: ${currentLr.toFixed(6)}</div>`;
+            `<div class="training-status running"><span class="spinner"></span> Epoch ${epoch}/${totalEpochs} | lr=${currentLr.toFixed(6)}</div>`;
 
-        if (epoch % 10 === 0 || epoch === 1) {
-            let trainAcc = 0, valAcc = 0;
+        if (epoch % 5 === 0 || epoch === 1) {
+            let trainKm = 0, valKm = 0;
             for (const s of trainSet) {
-                const p = state.model.predict(s.f)[0];
-                if ((p >= 0.5 && s.l === 1) || (p < 0.5 && s.l === 0)) trainAcc++;
+                const p = denormalizeTarget(state.model.predict(s.normInput), state.normParams);
+                trainKm += haversine(s.target[1], s.target[0], p[1], p[0]);
             }
-            trainAcc = (trainAcc / trainSet.length * 100).toFixed(1);
+            trainKm /= trainSet.length;
             if (valSet.length > 0) {
                 for (const s of valSet) {
-                    const p = state.model.predict(s.f)[0];
-                    if ((p >= 0.5 && s.l === 1) || (p < 0.5 && s.l === 0)) valAcc++;
+                    const p = denormalizeTarget(state.model.predict(s.normInput), state.normParams);
+                    valKm += haversine(s.target[1], s.target[0], p[1], p[0]);
                 }
-                valAcc = (valAcc / valSet.length * 100).toFixed(1);
+                valKm /= valSet.length;
             }
             document.getElementById('trainMetrics').innerHTML = `
-                <div class="metric-card"><div class="value">${trainLoss.toFixed(4)}</div><div class="label">训练损失</div></div>
-                <div class="metric-card"><div class="value">${valLoss.toFixed(4)}</div><div class="label">验证损失</div></div>
-                <div class="metric-card"><div class="value">${trainAcc}%</div><div class="label">训练准确率</div></div>
-                <div class="metric-card"><div class="value">${valAcc}%</div><div class="label">验证准确率</div></div>
+                <div class="metric-card"><div class="value">${trainLoss.toFixed(4)}</div><div class="label">训练MSE</div></div>
+                <div class="metric-card"><div class="value">${valLoss.toFixed(4)}</div><div class="label">验证MSE</div></div>
+                <div class="metric-card"><div class="value">${trainKm.toFixed(1)}km</div><div class="label">训练距离误差</div></div>
+                <div class="metric-card"><div class="value">${valKm.toFixed(1)}km</div><div class="label">验证距离误差</div></div>
             `;
         }
 
-        if (valSet.length > 0 && valLoss < bestValLoss) {
+        if (valLoss < bestValLoss) {
             bestValLoss = valLoss;
             patienceCounter = 0;
-            bestWeights = JSON.parse(JSON.stringify(state.model.weights));
-            bestBiases = JSON.parse(JSON.stringify(state.model.biases));
-        } else if (valSet.length > 0) {
+            bestState = state.model.save();
+        } else {
             patienceCounter++;
             if (patienceCounter >= patience) {
-                if (bestWeights) {
-                    state.model.weights = bestWeights;
-                    state.model.biases = bestBiases;
-                }
+                if (bestState) state.model.load(bestState);
                 break;
             }
         }
 
-        if (epoch % 2 === 0) {
-            await new Promise(r => setTimeout(r, 0));
-        }
+        if (epoch % 2 === 0) await new Promise(r => setTimeout(r, 0));
     }
 
     state.isTraining = false;
@@ -1202,294 +766,185 @@ async function trainModel() {
     document.getElementById('btnStopTrain').style.display = 'none';
     document.getElementById('btnPredict').disabled = !state.testData;
 
-    const finalStatus = state.shouldStop ? 'stopped' : 'done';
     const statusText = state.shouldStop ? '训练已停止' : '训练完成';
+    const statusClass = state.shouldStop ? 'stopped' : 'done';
     document.getElementById('trainingStatus').innerHTML =
-        `<div class="training-status ${finalStatus}">${state.shouldStop ? '⏹' : '✅'} ${statusText} | 最佳验证损失: ${bestValLoss.toFixed(4)}</div>`;
+        `<div class="training-status ${statusClass}">${state.shouldStop ? '⏹' : '✅'} ${statusText} | 最佳验证MSE: ${bestValLoss.toFixed(4)}</div>`;
 
     state.trainStats = {
-        totalExamples: examples.length,
-        posExamples: posCount,
-        negExamples: negCount,
+        fileCount: allParsed.length,
+        totalSamples: allSamples.length,
         trainSize: trainSet.length,
         valSize: valSet.length,
-        bestValLoss: bestValLoss,
+        bestValLoss,
         totalEpochs: state.lossHistory.length,
         finalTrainLoss: state.lossHistory[state.lossHistory.length - 1],
         finalValLoss: state.valLossHistory[state.valLossHistory.length - 1]
     };
-
     updateModelInfo();
     updateFeatureImportance();
     document.getElementById('btnSaveModel').disabled = false;
 }
 
-function predictTestData() {
+function predictTest() {
     if (!state.model || !state.normParams || !state.testData) return;
+    const { target, candidates } = state.testData;
+    const maxCand = state.model.maxCand;
+    const K = 15;
+    const predictions = [];
 
-    const testData = state.testData;
-    const candidates = testData.candidates;
-    const normFeatures = normalizeFeatures(candidates.map(c => c.features), state.normParams);
+    for (let k = 0; k < K; k++) {
+        let subset;
+        if (k === 0) {
+            subset = candidates;
+        } else {
+            const ratio = 0.5 + Math.random() * 0.5;
+            const count = Math.max(3, Math.floor(candidates.length * ratio));
+            const shuffled = [...candidates].sort(() => Math.random() - 0.5);
+            subset = shuffled.slice(0, count).sort((a, b) => a.cm - b.cm);
+        }
+        const input = buildInputMatrix(subset, maxCand);
+        const normInput = normalizeInput(input, state.normParams);
+        const normPred = state.model.predict(normInput);
+        const pred = denormalizeTarget(normPred, state.normParams);
+        predictions.push({ lon: pred[0], lat: pred[1] });
+    }
 
-    const predictions = candidates.map((c, i) => {
-        const prob = state.model.predict(normFeatures[i])[0];
-        return {
-            ...c,
-            probability: prob,
-            rowIdx: i
-        };
-    });
+    const meanLon = predictions.reduce((a, p) => a + p.lon, 0) / K;
+    const meanLat = predictions.reduce((a, p) => a + p.lat, 0) / K;
+    const stdLon = Math.sqrt(predictions.reduce((a, p) => a + (p.lon - meanLon) ** 2, 0) / K);
+    const stdLat = Math.sqrt(predictions.reduce((a, p) => a + (p.lat - meanLat) ** 2, 0) / K);
+    const radiusKm = Math.sqrt((stdLon * 111) ** 2 + (stdLat * 111) ** 2);
 
-    predictions.sort((a, b) => b.probability - a.probability);
-    state.predictions = predictions;
+    let actualError = null;
+    if (target && !isNaN(target.lon) && !isNaN(target.lat)) {
+        actualError = haversine(target.lat, target.lon, meanLat, meanLon);
+    }
 
+    state.predictions = { predictions, meanLon, meanLat, stdLon, stdLat, radiusKm, actualError, target, candidates };
     renderPredictions();
 }
 
 function renderPredictions() {
     const card = document.getElementById('predictionResultsCard');
     card.style.display = 'block';
+    const p = state.predictions;
+    const threshold = parseFloat(document.getElementById('confThreshold').value);
+    const confStatus = p.radiusKm <= threshold;
 
-    const threshold = state.confidenceThreshold;
-    const aboveThreshold = state.predictions.filter(p => p.probability >= threshold);
-    const topPred = state.predictions[0];
-    const truthRow = state.testData ? state.testData.truthRow : null;
-    const targetRow = state.testData ? state.testData.target : null;
-
-    if (targetRow) {
-        document.getElementById('targetPersonInfo').innerHTML = `
+    if (p.target && !isNaN(p.target.lon)) {
+        document.getElementById('targetInfo').innerHTML = `
             <div class="alert alert-info" style="margin-bottom:0;">
-                <strong>🎯 目标人员数据（第2行）：</strong>
-                年龄=${isNaN(targetRow.age) ? '-' : targetRow.age},
-                厘摩=${isNaN(targetRow.cm) ? '-' : targetRow.cm},
-                级别=${isNaN(targetRow.level) ? '-' : targetRow.level},
-                籍贯=${targetRow.native || '-'},
-                经度=${isNaN(targetRow.lon) ? '-' : targetRow.lon.toFixed(4)},
-                纬度=${isNaN(targetRow.lat) ? '-' : targetRow.lat.toFixed(4)}
-            </div>
-        `;
-    }
-
-    const probs = state.predictions.map(p => p.probability);
-    const meanConf = probs.reduce((a, b) => a + b, 0) / probs.length;
-    const stdConf = Math.sqrt(probs.reduce((a, b) => a + (b - meanConf) ** 2, 0) / probs.length);
-    const confGap = probs.length >= 2 ? probs[0] - probs[1] : probs[0];
-    const sortedProbs = [...probs].sort((a, b) => b - a);
-    const top5Avg = sortedProbs.slice(0, Math.min(5, sortedProbs.length)).reduce((a, b) => a + b, 0) / Math.min(5, sortedProbs.length);
-
-    document.getElementById('predictionStats').innerHTML = `
-        <div class="metrics-grid">
-            <div class="metric-card"><div class="value">${(meanConf * 100).toFixed(1)}%</div><div class="label">平均置信度</div></div>
-            <div class="metric-card"><div class="value">${(stdConf * 100).toFixed(1)}%</div><div class="label">置信度标准差</div></div>
-            <div class="metric-card"><div class="value">${(confGap * 100).toFixed(1)}%</div><div class="label">Top1-Top2差距</div></div>
-            <div class="metric-card"><div class="value">${(top5Avg * 100).toFixed(1)}%</div><div class="label">Top5平均置信度</div></div>
-        </div>
-    `;
-
-    let truthMatchHtml = '';
-    if (truthRow && topPred) {
-        const ageMatch = !isNaN(truthRow.age) && !isNaN(topPred.rowData.age) ? Math.abs(truthRow.age - topPred.rowData.age) <= 5 : true;
-        const cmMatch = !isNaN(truthRow.cm) && !isNaN(topPred.rowData.cm) ? Math.abs(truthRow.cm - topPred.rowData.cm) / Math.max(truthRow.cm, 1) < 0.3 : true;
-        const nativeMatch = truthRow.native && topPred.rowData.native ? truthRow.native === topPred.rowData.native : true;
-        const overallMatch = ageMatch && cmMatch;
-        truthMatchHtml = `
-            <div class="item">
-                <div class="val" style="color:${overallMatch ? 'var(--success)' : 'var(--error)'}">${overallMatch ? '✓ 匹配' : '✗ 偏差'}</div>
-                <div class="lbl">与真实匹配对比</div>
-            </div>
-        `;
+                <strong>🎯 目标人员实际位置（第2行）：</strong> 经度=${p.target.lon.toFixed(4)}°, 纬度=${p.target.lat.toFixed(4)}°
+            </div>`;
+    } else {
+        document.getElementById('targetInfo').innerHTML = `
+            <div class="alert alert-warning" style="margin-bottom:0;">
+                <strong>🎯 目标人员经纬度未知</strong>（第2行无有效经纬度数据）
+            </div>`;
     }
 
     document.getElementById('resultSummary').innerHTML = `
-        <div class="item">
-            <div class="val">${state.predictions.length}</div>
-            <div class="lbl">候选人员总数</div>
-        </div>
-        <div class="item">
-            <div class="val">${aboveThreshold.length}</div>
-            <div class="lbl">超过置信阈值 (${threshold.toFixed(2)})</div>
-        </div>
-        <div class="item">
-            <div class="val">${topPred ? (topPred.probability * 100).toFixed(1) + '%' : '-'}</div>
-            <div class="lbl">最高置信度</div>
-        </div>
-        <div class="item">
-            <div class="val">${topPred ? '第' + topPred.excelRow + '行' : '-'}</div>
-            <div class="lbl">最可能匹配行</div>
-        </div>
-        ${truthMatchHtml}
+        <div class="item"><div class="val">${p.meanLon.toFixed(4)}°</div><div class="lbl">预测经度</div></div>
+        <div class="item"><div class="val">${p.meanLat.toFixed(4)}°</div><div class="lbl">预测纬度</div></div>
+        <div class="item"><div class="val">${p.radiusKm.toFixed(1)} km</div><div class="lbl">预测半径(置信度)</div></div>
+        <div class="item"><div class="val" style="color:${confStatus ? 'var(--success)' : 'var(--error)'}">
+            ${confStatus ? '✓ 可信' : '✗ 低置信'}</div><div class="lbl">置信阈值 ${threshold}km</div></div>
+        ${p.actualError !== null ? `<div class="item"><div class="val" style="color:${p.actualError < 100 ? 'var(--success)' : p.actualError < 300 ? 'var(--warning)' : 'var(--error)'}">${p.actualError.toFixed(1)} km</div><div class="lbl">实际误差</div></div>` : ''}
     `;
 
-    if (truthRow) {
-        const existingAlert = card.querySelector('.truth-alert');
-        if (existingAlert) existingAlert.remove();
-        const alertDiv = document.createElement('div');
-        alertDiv.className = 'alert alert-info truth-alert';
-        alertDiv.style.marginBottom = '16px';
-        alertDiv.innerHTML = `<strong>⭐ 真实匹配数据（第1行）：</strong> 年龄=${isNaN(truthRow.age) ? '-' : truthRow.age}, 厘摩=${isNaN(truthRow.cm) ? '-' : truthRow.cm}, 级别=${isNaN(truthRow.level) ? '-' : truthRow.level}, 籍贯=${truthRow.native || '-'}, 经度=${isNaN(truthRow.lon) ? '-' : truthRow.lon.toFixed(4)}, 纬度=${isNaN(truthRow.lat) ? '-' : truthRow.lat.toFixed(4)}`;
-        card.insertBefore(alertDiv, card.querySelector('.table-wrapper') || card.querySelector('.result-summary').nextSibling);
-    }
+    document.getElementById('predStats').innerHTML = `
+        <div class="metrics-grid">
+            <div class="metric-card"><div class="value">${p.stdLon.toFixed(4)}°</div><div class="label">经度标准差</div></div>
+            <div class="metric-card"><div class="value">${p.stdLat.toFixed(4)}°</div><div class="label">纬度标准差</div></div>
+            <div class="metric-card"><div class="value">${p.predictions.length}</div><div class="label">集成预测次数</div></div>
+            <div class="metric-card"><div class="value">${p.candidates.length}</div><div class="label">候选人数</div></div>
+        </div>`;
 
-    const tbody = document.getElementById('predictionTableBody');
+    renderScatterChart();
+    renderEnsembleChart();
+
+    const tbody = document.getElementById('candidateTableBody');
     tbody.innerHTML = '';
-    state.predictions.forEach((p, idx) => {
-        const isAbove = p.probability >= threshold;
-        const isTop = idx === 0;
+    p.candidates.forEach((c, i) => {
+        const dist = haversine(c.lat, c.lon, p.meanLat, p.meanLon);
         const row = document.createElement('tr');
-        if (isTop) row.classList.add('row-highlight');
-
-        const confColor = p.probability >= 0.7 ? 'var(--success)' :
-                          p.probability >= 0.4 ? 'var(--warning)' : 'var(--error)';
-        const badgeClass = isAbove ? 'badge-success' : 'badge-error';
-        const statusText = isAbove ? '通过' : '未通过';
-
         row.innerHTML = `
-            <td><strong>${idx + 1}</strong></td>
-            <td>${p.excelRow}</td>
-            <td>${isNaN(p.rowData.age) ? '-' : p.rowData.age}</td>
-            <td>${isNaN(p.rowData.cm) ? '-' : p.rowData.cm}</td>
-            <td>${isNaN(p.rowData.level) ? '-' : p.rowData.level}</td>
-            <td>${p.rowData.native || '-'}</td>
-            <td>${isNaN(p.rowData.lon) ? '-' : p.rowData.lon.toFixed(4)}</td>
-            <td>${isNaN(p.rowData.lat) ? '-' : p.rowData.lat.toFixed(4)}</td>
-            <td>
-                <div style="display:flex;align-items:center;gap:8px;">
-                    <div class="confidence-bar" style="width:80px;">
-                        <div class="fill" style="width:${(p.probability * 100).toFixed(1)}%;background:${confColor}"></div>
-                    </div>
-                    <span style="font-weight:600;color:${confColor}">${(p.probability * 100).toFixed(2)}%</span>
-                </div>
-            </td>
-            <td><span class="badge ${badgeClass}">${statusText}</span></td>
-        `;
+            <td>${i + 1}</td><td>${c.excelRow}</td>
+            <td>${isNaN(c.cm) ? '-' : c.cm}</td>
+            <td>${isNaN(c.level) ? '-' : c.level}</td>
+            <td>${isNaN(c.lon) ? '-' : c.lon.toFixed(4)}</td>
+            <td>${isNaN(c.lat) ? '-' : c.lat.toFixed(4)}</td>
+            <td>${dist.toFixed(1)}</td>`;
         tbody.appendChild(row);
     });
-
-    renderConfDistChart();
-    renderFeatureCompareChart();
-
     document.getElementById('btnExport').style.display = 'inline-flex';
 }
 
-let confDistChart = null;
-let featureCompareChart = null;
+let scatterChart = null, ensembleChart = null;
 
-function renderConfDistChart() {
-    const ctx = document.getElementById('confDistChart').getContext('2d');
-    if (confDistChart) confDistChart.destroy();
-    const probs = state.predictions.map(p => p.probability);
-    const bins = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
-    const counts = new Array(bins.length - 1).fill(0);
-    for (const p of probs) {
-        let idx = Math.floor(p * 10);
-        if (idx >= counts.length) idx = counts.length - 1;
-        counts[idx]++;
+function renderScatterChart() {
+    const ctx = document.getElementById('scatterChart').getContext('2d');
+    if (scatterChart) scatterChart.destroy();
+    const p = state.predictions;
+    const datasets = [{
+        label: '候选人员',
+        data: p.candidates.filter(c => !isNaN(c.lon) && !isNaN(c.lat)).map(c => ({ x: c.lon, y: c.lat })),
+        backgroundColor: 'rgba(37,99,235,0.5)',
+        pointRadius: 5
+    }, {
+        label: '预测位置',
+        data: [{ x: p.meanLon, y: p.meanLat }],
+        backgroundColor: '#dc2626',
+        pointRadius: 10,
+        pointStyle: 'star'
+    }];
+    if (p.target && !isNaN(p.target.lon) && !isNaN(p.target.lat)) {
+        datasets.push({
+            label: '实际位置',
+            data: [{ x: p.target.lon, y: p.target.lat }],
+            backgroundColor: '#16a34a',
+            pointRadius: 10,
+            pointStyle: 'triangle'
+        });
     }
-    const labels = bins.slice(0, -1).map((b, i) => `${(b * 100).toFixed(0)}-${(bins[i + 1] * 100).toFixed(0)}%`);
-    const threshold = state.confidenceThreshold;
-    const colors = counts.map((_, i) => {
-        const mid = (bins[i] + bins[i + 1]) / 2;
-        return mid >= threshold ? 'rgba(37,99,235,0.7)' : 'rgba(100,116,139,0.4)';
+    scatterChart = new Chart(ctx, {
+        type: 'scatter',
+        data: { datasets },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { title: { display: true, text: '地理位置分布', font: { size: 13 } }, legend: { position: 'bottom', labels: { font: { size: 10 } } } },
+            scales: { x: { title: { display: true, text: '经度' } }, y: { title: { display: true, text: '纬度' } } }
+        }
     });
-    confDistChart = new Chart(ctx, {
-        type: 'bar',
+}
+
+function renderEnsembleChart() {
+    const ctx = document.getElementById('ensembleChart').getContext('2d');
+    if (ensembleChart) ensembleChart.destroy();
+    const p = state.predictions;
+    ensembleChart = new Chart(ctx, {
+        type: 'scatter',
         data: {
-            labels,
             datasets: [{
-                label: '候选人数',
-                data: counts,
-                backgroundColor: colors,
-                borderRadius: 4
+                label: '集成预测',
+                data: p.predictions.map(pr => ({ x: pr.lon, y: pr.lat })),
+                backgroundColor: 'rgba(234,88,12,0.4)',
+                pointRadius: 4
+            }, {
+                label: '均值预测',
+                data: [{ x: p.meanLon, y: p.meanLat }],
+                backgroundColor: '#dc2626',
+                pointRadius: 8,
+                pointStyle: 'star'
             }]
         },
         options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                title: { display: true, text: '置信度分布', font: { size: 13 } },
-                legend: { display: false }
-            },
-            scales: {
-                x: { ticks: { font: { size: 10 } } },
-                y: { beginAtZero: true, ticks: { stepSize: 1 } }
-            }
+            responsive: true, maintainAspectRatio: false,
+            plugins: { title: { display: true, text: '集成预测分布', font: { size: 13 } }, legend: { position: 'bottom', labels: { font: { size: 10 } } } },
+            scales: { x: { title: { display: true, text: '经度' } }, y: { title: { display: true, text: '纬度' } } }
         }
     });
-}
-
-function renderFeatureCompareChart() {
-    const ctx = document.getElementById('featureCompareChart').getContext('2d');
-    if (featureCompareChart) featureCompareChart.destroy();
-    if (state.predictions.length === 0 || !state.normParams) return;
-
-    const top5 = state.predictions.slice(0, Math.min(5, state.predictions.length));
-    const truthRow = state.testData ? state.testData.truthRow : null;
-    const targetRow = state.testData ? state.testData.target : null;
-
-    const datasets = top5.map((p, i) => ({
-        label: `#${i + 1} 行${p.excelRow}`,
-        data: p.features.map((f, fi) => {
-            return state.normParams ? (f - state.normParams.means[fi]) / state.normParams.stds[fi] : f;
-        }),
-        borderColor: `hsl(${i * 60}, 70%, 50%)`,
-        backgroundColor: `hsla(${i * 60}, 70%, 50%, 0.1)`,
-        borderWidth: 2,
-        pointRadius: 3
-    }));
-
-    if (truthRow && targetRow) {
-        const truthFeatures = computeFeatures(truthRow, targetRow);
-        datasets.push({
-            label: '⭐ 真实匹配',
-            data: truthFeatures.map((f, fi) => {
-                return state.normParams ? (f - state.normParams.means[fi]) / state.normParams.stds[fi] : f;
-            }),
-            borderColor: '#dc2626',
-            backgroundColor: 'rgba(220,38,38,0.1)',
-            borderWidth: 3,
-            borderDash: [5, 5],
-            pointRadius: 4
-        });
-    }
-
-    featureCompareChart = new Chart(ctx, {
-        type: 'radar',
-        data: {
-            labels: FEATURE_NAMES,
-            datasets
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                title: { display: true, text: 'Top5候选特征对比', font: { size: 13 } },
-                legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 12 } }
-            },
-            scales: {
-                r: {
-                    beginAtZero: false,
-                    ticks: { display: false }
-                }
-            }
-        }
-    });
-}
-
-function exportResults() {
-    if (state.predictions.length === 0) return;
-    const threshold = state.confidenceThreshold;
-    let csv = '\uFEFF排名,Excel行号,年龄,厘摩距离,匹配级别,籍贯,经度,纬度,置信度,是否通过阈值\n';
-    state.predictions.forEach((p, idx) => {
-        const pass = p.probability >= threshold ? '是' : '否';
-        csv += `${idx + 1},${p.excelRow},${p.rowData.age || ''},${p.rowData.cm || ''},${p.rowData.level || ''},${p.rowData.native || ''},${p.rowData.lon || ''},${p.rowData.lat || ''},${(p.probability * 100).toFixed(2)}%,${pass}\n`;
-    });
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'prediction_results.csv';
-    a.click();
-    URL.revokeObjectURL(url);
 }
 
 function updateModelInfo() {
@@ -1497,44 +952,33 @@ function updateModelInfo() {
     const s = state.trainStats;
     document.getElementById('trainingStats').innerHTML = `
         <div class="metrics-grid">
-            <div class="metric-card"><div class="value">${s.totalExamples}</div><div class="label">总训练样本</div></div>
-            <div class="metric-card"><div class="value">${s.posExamples}</div><div class="label">正样本(真实匹配)</div></div>
-            <div class="metric-card"><div class="value">${s.negExamples}</div><div class="label">负样本(候选人员)</div></div>
-            <div class="metric-card"><div class="value">${s.trainSize}</div><div class="label">训练集大小</div></div>
-            <div class="metric-card"><div class="value">${s.valSize}</div><div class="label">验证集大小</div></div>
-            <div class="metric-card"><div class="value">${s.totalEpochs}</div><div class="label">实际训练轮次</div></div>
-            <div class="metric-card"><div class="value">${s.finalTrainLoss.toFixed(4)}</div><div class="label">最终训练损失</div></div>
-            <div class="metric-card"><div class="value">${s.bestValLoss.toFixed(4)}</div><div class="label">最佳验证损失</div></div>
-        </div>
-    `;
+            <div class="metric-card"><div class="value">${s.fileCount}</div><div class="label">训练文件数</div></div>
+            <div class="metric-card"><div class="value">${s.totalSamples}</div><div class="label">总样本(含增强)</div></div>
+            <div class="metric-card"><div class="value">${s.trainSize}</div><div class="label">训练集</div></div>
+            <div class="metric-card"><div class="value">${s.valSize}</div><div class="label">验证集</div></div>
+            <div class="metric-card"><div class="value">${s.totalEpochs}</div><div class="label">训练轮次</div></div>
+            <div class="metric-card"><div class="value">${s.bestValLoss.toFixed(4)}</div><div class="label">最佳验证MSE</div></div>
+        </div>`;
 }
 
 function updateFeatureImportance() {
     if (!state.model) return;
-    const w = state.model.weights[0];
-    const importance = new Array(w[0].length).fill(0);
-    for (let j = 0; j < w[0].length; j++) {
-        for (let i = 0; i < w.length; i++) {
-            importance[j] += Math.abs(w[i][j]);
-        }
-    }
-    const maxImp = Math.max(...importance) || 1;
-    const normalized = importance.map(v => v / maxImp);
-
-    const colors = ['#2563eb', '#7c3aed', '#db2777', '#ea580c', '#ca8a04', '#16a34a', '#0891b2', '#64748b'];
+    const w = state.model.conv1.w;
+    const importance = [0, 0, 0, 0];
+    for (let oc = 0; oc < w.length; oc++)
+        for (let ic = 0; ic < w[oc].length; ic++)
+            for (let k = 0; k < w[oc][ic].length; k++)
+                importance[ic] += Math.abs(w[oc][ic][k]);
+    const maxI = Math.max(...importance) || 1;
+    const norm = importance.map(v => v / maxI);
+    const colors = ['#2563eb', '#7c3aed', '#ea580c', '#16a34a'];
     const container = document.getElementById('featureImportance');
     container.innerHTML = '';
-    FEATURE_NAMES.forEach((name, i) => {
-        const pct = (normalized[i] * 100).toFixed(1);
+    INPUT_FEATURES.forEach((name, i) => {
+        const pct = (norm[i] * 100).toFixed(1);
         const div = document.createElement('div');
         div.className = 'fi-item';
-        div.innerHTML = `
-            <span class="name">${name}</span>
-            <div class="bar-bg">
-                <div class="bar-fill" style="width:${pct}%;background:${colors[i]}"></div>
-            </div>
-            <span class="pct" style="color:${colors[i]}">${pct}%</span>
-        `;
+        div.innerHTML = `<span class="name">${name}</span><div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${colors[i]}"></div></div><span class="pct" style="color:${colors[i]}">${pct}%</span>`;
         container.appendChild(div);
     });
 }
@@ -1546,21 +990,19 @@ function renderDataPreview() {
         return;
     }
     let html = '';
-    state.trainingFiles.forEach((file, fileIdx) => {
+    state.trainingFiles.forEach((file) => {
         const data = file.data;
-        const offset = state.hasHeader ? 1 : 0;
+        const parsed = parseTrainingFile(data);
         const rowCount = Math.min(data.length, 8);
-        html += `<h4 style="margin:12px 0 8px;font-size:14px;">📄 ${file.name} (共${data.length - offset}行数据)</h4>`;
-        html += '<div class="table-wrapper"><table class="data-table"><thead><tr><th>行号</th><th>角色</th><th>年龄(G)</th><th>厘摩(I)</th><th>级别(J)</th><th>籍贯(K)</th><th>经度(L)</th><th>纬度(M)</th></tr></thead><tbody>';
-        for (let i = offset; i < rowCount; i++) {
+        html += `<h4 style="margin:12px 0 8px;font-size:14px;">📄 ${file.name}${parsed ? ` (${parsed.candidates.length}候选)` : ' (解析失败)'}</h4>`;
+        html += '<div class="table-wrapper"><table class="data-table"><thead><tr><th>行号</th><th>角色</th><th>厘摩(I)</th><th>级别(J)</th><th>经度(L)</th><th>纬度(M)</th></tr></thead><tbody>';
+        for (let i = 0; i < rowCount; i++) {
             const row = data[i];
-            let role = '候选人员';
-            if (i === offset) role = '⭐ 真实匹配';
-            else if (i === offset + 1) role = '🎯 目标人员';
-            const highlight = i === offset ? ' class="row-highlight"' : '';
-            html += `<tr${highlight}><td>${i + 1}</td><td>${role}</td><td>${row[COL.AGE] ?? ''}</td><td>${row[COL.CM] ?? ''}</td><td>${row[COL.LEVEL] ?? ''}</td><td>${row[COL.NATIVE] ?? ''}</td><td>${row[COL.LON] ?? ''}</td><td>${row[COL.LAT] ?? ''}</td></tr>`;
+            let role = i === 0 ? '📋 表头' : i === 1 ? '🎯 目标人员' : '👤 候选';
+            const hl = i === 1 ? ' class="row-highlight"' : '';
+            html += `<tr${hl}><td>${i + 1}</td><td>${role}</td><td>${row[COL.CM] ?? ''}</td><td>${row[COL.LEVEL] ?? ''}</td><td>${row[COL.LON] ?? ''}</td><td>${row[COL.LAT] ?? ''}</td></tr>`;
         }
-        if (data.length > rowCount) html += `<tr><td colspan="8" style="text-align:center;color:var(--text-light)">... 还有 ${data.length - rowCount} 行</td></tr>`;
+        if (data.length > rowCount) html += `<tr><td colspan="6" style="text-align:center;color:var(--text-light)">...还有${data.length - rowCount}行</td></tr>`;
         html += '</tbody></table></div>';
     });
     container.innerHTML = html;
@@ -1579,38 +1021,21 @@ document.querySelectorAll('.tab').forEach(btn => {
     });
 });
 
-document.getElementById('hasHeader').addEventListener('change', (e) => {
-    state.hasHeader = e.target.checked;
-    renderDataPreview();
-});
-
-document.getElementById('learningRate').addEventListener('input', (e) => {
-    document.getElementById('lrVal').textContent = parseFloat(e.target.value).toFixed(4);
-});
-document.getElementById('momentum').addEventListener('input', (e) => {
-    document.getElementById('momVal').textContent = parseFloat(e.target.value).toFixed(2);
-});
-document.getElementById('l2Lambda').addEventListener('input', (e) => {
-    document.getElementById('l2Val').textContent = parseFloat(e.target.value).toFixed(4);
-});
-document.getElementById('confidenceThreshold').addEventListener('input', (e) => {
-    state.confidenceThreshold = parseFloat(e.target.value);
-    document.getElementById('thresholdVal').textContent = state.confidenceThreshold.toFixed(2);
-    if (state.predictions.length > 0) renderPredictions();
+document.getElementById('learningRate').addEventListener('input', e => { document.getElementById('lrVal').textContent = parseFloat(e.target.value).toFixed(4); });
+document.getElementById('momentum').addEventListener('input', e => { document.getElementById('momVal').textContent = parseFloat(e.target.value).toFixed(2); });
+document.getElementById('l2Lambda').addEventListener('input', e => { document.getElementById('l2Val').textContent = parseFloat(e.target.value).toFixed(4); });
+document.getElementById('confThreshold').addEventListener('input', e => {
+    document.getElementById('confThVal').textContent = e.target.value + ' km';
+    if (state.predictions) renderPredictions();
 });
 
 function setupUploadZone(zoneId, inputId, handler) {
-    const zone = document.getElementById(zoneId);
-    const input = document.getElementById(inputId);
+    const zone = document.getElementById(zoneId), input = document.getElementById(inputId);
     zone.addEventListener('click', () => input.click());
-    zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('dragover'); });
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
     zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
-    zone.addEventListener('drop', (e) => {
-        e.preventDefault();
-        zone.classList.remove('dragover');
-        handler(e.dataTransfer.files);
-    });
-    input.addEventListener('change', (e) => handler(e.target.files));
+    zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); handler(e.dataTransfer.files); });
+    input.addEventListener('change', e => handler(e.target.files));
 }
 
 async function handleTrainFiles(files) {
@@ -1618,37 +1043,23 @@ async function handleTrainFiles(files) {
         try {
             const data = await parseExcelFile(file);
             state.trainingFiles.push({ name: file.name, data, size: file.size });
-        } catch (err) {
-            alert(`解析文件 ${file.name} 失败: ${err.message}`);
-        }
+        } catch (err) { alert(`解析 ${file.name} 失败: ${err.message}`); }
     }
-    renderTrainFileList();
-    renderDataPreview();
-    updateTrainButton();
+    renderTrainFileList(); renderDataPreview(); updateTrainButton();
 }
 
 function renderTrainFileList() {
     const container = document.getElementById('trainFileList');
     container.innerHTML = '';
     state.trainingFiles.forEach((file, idx) => {
-        const offset = state.hasHeader ? 1 : 0;
-        const dataRows = file.data.length - offset;
+        const parsed = parseTrainingFile(file.data);
         const div = document.createElement('div');
         div.className = 'file-item';
-        div.innerHTML = `
-            <span class="name">📄 ${file.name}</span>
-            <span class="info">${dataRows} 行数据 | ${(file.size / 1024).toFixed(1)} KB</span>
-            <button class="remove" data-idx="${idx}">✕</button>
-        `;
+        div.innerHTML = `<span class="name">📄 ${file.name}</span><span class="info">${parsed ? parsed.candidates.length + '候选' : '无效'} | ${(file.size / 1024).toFixed(1)}KB</span><button class="remove" data-idx="${idx}">✕</button>`;
         container.appendChild(div);
     });
     container.querySelectorAll('.remove').forEach(btn => {
-        btn.addEventListener('click', () => {
-            state.trainingFiles.splice(parseInt(btn.dataset.idx), 1);
-            renderTrainFileList();
-            renderDataPreview();
-            updateTrainButton();
-        });
+        btn.addEventListener('click', () => { state.trainingFiles.splice(parseInt(btn.dataset.idx), 1); renderTrainFileList(); renderDataPreview(); updateTrainButton(); });
     });
 }
 
@@ -1658,32 +1069,23 @@ async function handleTestFile(files) {
     try {
         const data = await parseExcelFile(file);
         state.testFile = { name: file.name, data, size: file.size };
-        state.testData = buildTestExamples(data);
+        state.testData = parseTestFile(data);
         renderTestFileList();
         document.getElementById('btnPredict').disabled = !state.model || !state.testData;
-    } catch (err) {
-        alert(`解析文件 ${file.name} 失败: ${err.message}`);
-    }
+        if (!state.testData) alert('测试文件解析失败，请检查格式');
+    } catch (err) { alert(`解析 ${file.name} 失败: ${err.message}`); }
 }
 
 function renderTestFileList() {
     const container = document.getElementById('testFileList');
     container.innerHTML = '';
     if (!state.testFile) return;
-    const offset = state.hasHeader ? 1 : 0;
-    const dataRows = state.testFile.data.length - offset;
     const div = document.createElement('div');
     div.className = 'file-item';
-    div.innerHTML = `
-        <span class="name">📄 ${state.testFile.name}</span>
-        <span class="info">${dataRows} 行数据 | ${(state.testFile.size / 1024).toFixed(1)} KB</span>
-        <button class="remove" id="removeTest">✕</button>
-    `;
+    div.innerHTML = `<span class="name">📄 ${state.testFile.name}</span><span class="info">${state.testData ? state.testData.candidates.length + '候选' : '无效'}</span><button class="remove" id="removeTest">✕</button>`;
     container.appendChild(div);
     document.getElementById('removeTest').addEventListener('click', () => {
-        state.testFile = null;
-        state.testData = null;
-        state.predictions = [];
+        state.testFile = null; state.testData = null; state.predictions = null;
         renderTestFileList();
         document.getElementById('btnPredict').disabled = true;
         document.getElementById('predictionResultsCard').style.display = 'none';
@@ -1693,76 +1095,65 @@ function renderTestFileList() {
 setupUploadZone('trainUploadZone', 'trainFileInput', handleTrainFiles);
 setupUploadZone('testUploadZone', 'testFileInput', handleTestFile);
 
-document.getElementById('btnTrain').addEventListener('click', () => {
-    trainModel();
-});
-
-document.getElementById('btnStopTrain').addEventListener('click', () => {
-    state.shouldStop = true;
-});
-
+document.getElementById('btnTrain').addEventListener('click', trainModel);
+document.getElementById('btnStopTrain').addEventListener('click', () => { state.shouldStop = true; });
 document.getElementById('btnResetModel').addEventListener('click', () => {
-    state.model = null;
-    state.normParams = null;
-    state.lossHistory = [];
-    state.valLossHistory = [];
-    state.trainStats = null;
-    state.predictions = [];
+    state.model = null; state.normParams = null; state.lossHistory = []; state.valLossHistory = [];
+    state.trainStats = null; state.predictions = null;
     document.getElementById('trainingProgressCard').style.display = 'none';
     document.getElementById('predictionResultsCard').style.display = 'none';
     document.getElementById('btnPredict').disabled = true;
     document.getElementById('btnSaveModel').disabled = true;
     document.getElementById('btnExport').style.display = 'none';
-    document.getElementById('featureImportance').innerHTML = '<div class="empty-state"><span class="icon">📊</span><p>训练模型后显示特征重要性</p></div>';
-    document.getElementById('trainingStats').innerHTML = '<div class="empty-state"><span class="icon">📋</span><p>尚未进行训练</p></div>';
+    document.getElementById('featureImportance').innerHTML = '<div class="empty-state"><span class="icon">📊</span><p>训练后显示</p></div>';
+    document.getElementById('trainingStats').innerHTML = '<div class="empty-state"><span class="icon">📋</span><p>尚未训练</p></div>';
 });
-
-document.getElementById('btnPredict').addEventListener('click', () => {
-    predictTestData();
-});
-
+document.getElementById('btnPredict').addEventListener('click', predictTest);
 document.getElementById('btnExport').addEventListener('click', () => {
-    exportResults();
+    if (!state.predictions) return;
+    const p = state.predictions;
+    let csv = '\uFEFF类型,经度,纬度\n';
+    csv += `预测均值,${p.meanLon.toFixed(6)},${p.meanLat.toFixed(6)}\n`;
+    if (p.target && !isNaN(p.target.lon)) csv += `实际位置,${p.target.lon.toFixed(6)},${p.target.lat.toFixed(6)}\n`;
+    p.predictions.forEach((pr, i) => { csv += `集成${i + 1},${pr.lon.toFixed(6)},${pr.lat.toFixed(6)}\n`; });
+    csv += `\n候选人员\n序号,Excel行,厘摩距离,匹配级别,经度,纬度,与预测距离km\n`;
+    p.candidates.forEach((c, i) => {
+        const dist = haversine(c.lat, c.lon, p.meanLat, p.meanLon);
+        csv += `${i + 1},${c.excelRow},${c.cm},${c.level},${c.lon},${c.lat},${dist.toFixed(1)}\n`;
+    });
+    if (p.actualError !== null) csv += `\n实际误差(km),${p.actualError.toFixed(1)}\n预测半径(km),${p.radiusKm.toFixed(1)}\n`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'prediction_results.csv'; a.click();
+    URL.revokeObjectURL(url);
 });
 
 document.getElementById('btnSaveModel').addEventListener('click', () => {
     if (!state.model || !state.normParams) return;
-    const data = {
-        model: JSON.parse(state.model.save()),
-        normParams: state.normParams,
-        trainStats: state.trainStats
-    };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const data = JSON.stringify({ model: JSON.parse(state.model.save()), normParams: state.normParams, trainStats: state.trainStats });
+    const blob = new Blob([data], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'model_' + new Date().toISOString().slice(0, 10) + '.json';
-    a.click();
+    const a = document.createElement('a'); a.href = url; a.download = 'cnn_model_' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
     URL.revokeObjectURL(url);
 });
 
-document.getElementById('btnLoadModel').addEventListener('click', () => {
-    document.getElementById('loadModelInput').click();
-});
-
+document.getElementById('btnLoadModel').addEventListener('click', () => { document.getElementById('loadModelInput').click(); });
 document.getElementById('loadModelInput').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
     try {
         const text = await file.text();
         const data = JSON.parse(text);
-        state.model = new NeuralNetwork(data.model.layers);
+        state.model = new CNNModel(data.model.maxCand);
         state.model.load(JSON.stringify(data.model));
         state.normParams = data.normParams;
         state.trainStats = data.trainStats;
-        updateModelInfo();
-        updateFeatureImportance();
+        updateModelInfo(); updateFeatureImportance();
         document.getElementById('btnSaveModel').disabled = false;
         document.getElementById('btnPredict').disabled = !state.testData;
+        document.getElementById('maxCand').value = data.model.maxCand;
         alert('模型加载成功！');
-    } catch (err) {
-        alert('加载模型失败: ' + err.message);
-    }
+    } catch (err) { alert('加载失败: ' + err.message); }
     e.target.value = '';
 });
 </script>

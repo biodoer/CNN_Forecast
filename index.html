@@ -203,11 +203,12 @@
             <div id="predStats" style="margin-bottom:16px;"></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
                 <div class="chart-container" style="height:250px;"><canvas id="scatterChart"></canvas></div>
-                <div class="chart-container" style="height:250px;"><canvas id="ensembleChart"></canvas></div>
+                <div class="chart-container" style="height:250px;"><canvas id="attentionChart"></canvas></div>
             </div>
+            <div id="attentionWeights" style="margin-bottom:16px;"></div>
             <div class="table-wrapper">
                 <table class="data-table" id="candidateTable">
-                    <thead><tr><th>序号</th><th>Excel行</th><th>厘摩距离</th><th>匹配级别</th><th>经度</th><th>纬度</th><th>与预测点距离(km)</th></tr></thead>
+                    <thead><tr><th>序号</th><th>Excel行</th><th>厘摩距离</th><th>匹配级别</th><th>经度</th><th>纬度</th><th>注意力权重</th><th>与预测点距离(km)</th></tr></thead>
                     <tbody id="candidateTableBody"></tbody>
                 </table>
             </div>
@@ -216,15 +217,16 @@
 
     <div class="tab-content" id="tab-model">
         <div class="card">
-            <h3>🏗️ CNN模型架构</h3>
+            <h3>🏗️ 带注意力机制的CNN模型架构</h3>
             <div class="model-arch" id="modelArch">
                 <span class="ln">Input</span>     → <span class="sz">(4, max_cand)</span>  [厘摩,级别,经度,纬度]<br>
-                <span class="ln">Conv1D</span>    → <span class="sz">(16, L-2)</span>     kernel=3 <span class="act">ReLU</span><br>
-                <span class="ln">Conv1D</span>    → <span class="sz">(32, L-4)</span>     kernel=3 <span class="act">ReLU</span><br>
+                <span class="ln">Conv1D</span>    → <span class="sz">(32, L-2)</span>     kernel=3 <span class="act">ReLU</span><br>
+                <span class="ln">Conv1D</span>    → <span class="sz">(64, L-4)</span>     kernel=3 <span class="act">ReLU</span><br>
                 <span class="ln">Conv1D</span>    → <span class="sz">(64, L-6)</span>     kernel=3 <span class="act">ReLU</span><br>
-                <span class="ln">GlobalAvgPool</span> → <span class="sz">(64,)</span><br>
+                <span class="ln">Self-Attention</span> → <span class="sz">(64,)</span>     Q/K/V × 64<br>
                 <span class="ln">Dense</span>     → <span class="sz">(32,)</span>         <span class="act">ReLU</span><br>
-                <span class="ln">Dense</span>     → <span class="sz">(2,)</span>          [经度, 纬度]
+                <span class="ln">Dense(Lon)</span> → <span class="sz">(1,)</span>          [经度]<br>
+                <span class="ln">Dense(Lat)</span> → <span class="sz">(1,)</span>          [纬度]
             </div>
         </div>
         <div class="card">
@@ -526,32 +528,96 @@ class ReLU0D {
     backward(grad) { return grad.map((v, i) => v * this.mask[i]); }
 }
 
-class GlobalAvgPool1D {
-    constructor() { this.length = 0; }
+class AttentionPool {
+    constructor(seqLen, hiddenDim) {
+        this.seqLen = seqLen;
+        this.hiddenDim = hiddenDim;
+        const scale = Math.sqrt(2.0 / hiddenDim);
+        this.wQ = Array.from({ length: hiddenDim }, () => new Array(hiddenDim).fill(0).map(() => (Math.random() * 2 - 1) * scale));
+        this.wK = Array.from({ length: hiddenDim }, () => new Array(hiddenDim).fill(0).map(() => (Math.random() * 2 - 1) * scale));
+        this.wV = Array.from({ length: hiddenDim }, () => new Array(hiddenDim).fill(0).map(() => (Math.random() * 2 - 1) * scale));
+        this.vQ = Array.from({ length: hiddenDim }, () => new Array(hiddenDim).fill(0));
+        this.vK = Array.from({ length: hiddenDim }, () => new Array(hiddenDim).fill(0));
+        this.vV = Array.from({ length: hiddenDim }, () => new Array(hiddenDim).fill(0));
+        this.scale = 1.0 / Math.sqrt(hiddenDim);
+    }
     forward(input) {
-        this.length = input[0].length;
-        return input.map(ch => ch.reduce((a, b) => a + b, 0) / ch.length);
+        this.input = input;
+        this.Q = this.matMul(input, this.wQ);
+        this.K = this.matMul(input, this.wK);
+        this.V = this.matMul(input, this.wV);
+        const scores = this.matMul(this.Q, this.K, true);
+        this.attn = scores.map(row => row.map(v => Math.exp(v * this.scale)));
+        const attnSums = this.attn.map(row => row.reduce((a, b) => a + b, 0) || 1);
+        this.attn = this.attn.map((row, i) => row.map(v => v / attnSums[i]));
+        this.output = this.matMul(this.attn, this.V);
+        this.pooled = this.output[0].map((_, j) => {
+            let sum = 0;
+            for (let i = 0; i < this.output.length; i++) sum += this.output[i][j];
+            return sum / this.output.length;
+        });
+        return this.pooled;
     }
-    backward(grad) {
-        const n = this.length;
-        return grad.map(g => new Array(n).fill(g / n));
+    matMul(a, b, transpose = false) {
+        const rows = a.length, cols = b[0].length, inner = b.length;
+        const result = Array.from({ length: rows }, () => new Array(cols).fill(0));
+        for (let i = 0; i < rows; i++)
+            for (let j = 0; j < cols; j++)
+                for (let k = 0; k < inner; k++)
+                    result[i][j] += a[i][k] * (transpose ? b[j][k] : b[k][j]);
+        return result;
     }
+    backward(gradOut) {
+        const n = this.output.length;
+        const gradV = Array.from({ length: this.hiddenDim }, () => new Array(this.hiddenDim).fill(0));
+        for (let i = 0; i < n; i++)
+            for (let j = 0; j < this.hiddenDim; j++)
+                gradV[j][i] = gradOut[j] / n;
+        const gradAttn = this.matMul(gradV, this.V, true);
+        const gradScores = this.attn.map((row, i) => row.map((a, j) => {
+            if (i === j) return gradAttn[i][j] * a * (1 - a);
+            return -gradAttn[i][j] * a * this.attn[j][i];
+        }));
+        const gradK = this.matMul(this.matMul(gradScores, this.K), this.scale);
+        const gradQ = this.matMul(this.matMul(gradScores, this.Q, true), this.scale);
+        const gradIn = this.matMul(gradQ, this.wQ);
+        const gQW = this.matMul(this.Q, gradOut, true);
+        const gKW = this.matMul(this.K, gradK);
+        const gVW = this.matMul(this.V, gradV);
+        this.gwQ = gQW; this.gwK = gKW; this.gwV = gVW;
+        return gradIn;
+    }
+    update(lr, mom, l2) {
+        const upd = (w, vw, gw) => {
+            for (let i = 0; i < w.length; i++)
+                for (let j = 0; j < w[i].length; j++) {
+                    const g = gw[i][j] + l2 * w[i][j];
+                    vw[i][j] = mom * vw[i][j] - lr * g;
+                    w[i][j] += vw[i][j];
+                }
+        };
+        upd(this.wQ, this.vQ, this.gwQ);
+        upd(this.wK, this.vK, this.gwK);
+        upd(this.wV, this.vV, this.gwV);
+    }
+    save() { return { seqLen: this.seqLen, hiddenDim: this.hiddenDim, wQ: this.wQ, wK: this.wK, wV: this.wV }; }
+    load(d) { this.wQ = d.wQ; this.wK = d.wK; this.wV = d.wV; this.seqLen = d.seqLen; this.hiddenDim = d.hiddenDim; }
 }
 
-class CNNModel {
+class CandidateAttention {
     constructor(maxCand) {
         this.maxCand = maxCand;
-        const L = maxCand;
-        this.conv1 = new Conv1D(4, 16, 3);
+        this.conv1 = new Conv1D(4, 32, 3);
         this.relu1 = new ReLU1D();
-        this.conv2 = new Conv1D(16, 32, 3);
+        this.conv2 = new Conv1D(32, 64, 3);
         this.relu2 = new ReLU1D();
-        this.conv3 = new Conv1D(32, 64, 3);
+        this.conv3 = new Conv1D(64, 64, 3);
         this.relu3 = new ReLU1D();
-        this.pool = new GlobalAvgPool1D();
+        this.attn = new AttentionPool(maxCand - 6, 64);
         this.fc1 = new DenseLayer(64, 32);
         this.relu4 = new ReLU0D();
-        this.fc2 = new DenseLayer(32, 2);
+        this.fcLon = new DenseLayer(32, 1);
+        this.fcLat = new DenseLayer(32, 1);
     }
     forward(input) {
         let x = this.conv1.forward(input);
@@ -560,31 +626,35 @@ class CNNModel {
         x = this.relu2.forward(x);
         x = this.conv3.forward(x);
         x = this.relu3.forward(x);
-        x = this.pool.forward(x);
+        x = this.attn.forward(x);
         x = this.fc1.forward(x);
         x = this.relu4.forward(x);
-        x = this.fc2.forward(x);
-        return x;
+        const lon = this.fcLon.forward(x)[0];
+        const lat = this.fcLat.forward(x)[0];
+        return [lon, lat];
     }
-    backward(grad) {
-        let g = this.fc2.backward(grad);
-        g = this.relu4.backward(g);
-        g = this.fc1.backward(g);
-        g = this.pool.backward(g);
-        g = this.relu3.backward(g);
-        g = this.conv3.backward(g);
-        g = this.relu2.backward(g);
-        g = this.conv2.backward(g);
-        g = this.relu1.backward(g);
-        g = this.conv1.backward(g);
-        return g;
+    backward(gradLonLat) {
+        const gLon = this.fcLon.backward([gradLonLat[0]]);
+        const gLat = this.fcLat.backward([gradLonLat[1]]);
+        const grad = [gLon[0] + gLat[0]];
+        grad[0] = this.relu4.backward(grad);
+        grad[0] = this.fc1.backward(grad)[0];
+        grad[0] = this.attn.backward(grad);
+        grad[0] = this.relu3.backward(grad);
+        grad[0] = this.conv3.backward(grad);
+        grad[0] = this.relu2.backward(grad);
+        grad[0] = this.conv2.backward(grad);
+        grad[0] = this.relu1.backward(grad);
+        grad[0] = this.conv1.backward(grad);
     }
     update(lr, mom, l2) {
         this.conv1.update(lr, mom, l2);
         this.conv2.update(lr, mom, l2);
         this.conv3.update(lr, mom, l2);
+        this.attn.update(lr, mom, l2);
         this.fc1.update(lr, mom, l2);
-        this.fc2.update(lr, mom, l2);
+        this.fcLon.update(lr, mom, l2);
+        this.fcLat.update(lr, mom, l2);
     }
     predict(input) {
         let x = this.conv1.forward(input);
@@ -593,24 +663,29 @@ class CNNModel {
         x = x.map(ch => ch.map(v => Math.max(0, v)));
         x = this.conv3.forward(x);
         x = x.map(ch => ch.map(v => Math.max(0, v)));
-        x = this.pool.forward(x);
-        x = this.fc1.forward(x);
+        const attnOut = this.attn.forward(x);
+        x = this.fc1.forward(attnOut);
         x = x.map(v => Math.max(0, v));
-        x = this.fc2.forward(x);
-        return x;
+        return [this.fcLon.forward(x)[0], this.fcLat.forward(x)[0]];
+    }
+    getAttentionWeights() {
+        if (!this.attn.attn) return null;
+        return this.attn.attn.map(row => row.reduce((a, b) => a + b, 0) / row.length);
     }
     save() {
         return JSON.stringify({
             maxCand: this.maxCand,
             conv1: this.conv1.save(), conv2: this.conv2.save(), conv3: this.conv3.save(),
-            fc1: this.fc1.save(), fc2: this.fc2.save()
+            attn: this.attn.save(), fc1: this.fc1.save(),
+            fcLon: this.fcLon.save(), fcLat: this.fcLat.save()
         });
     }
     load(json) {
         const d = JSON.parse(json);
         this.maxCand = d.maxCand;
         this.conv1.load(d.conv1); this.conv2.load(d.conv2); this.conv3.load(d.conv3);
-        this.fc1.load(d.fc1); this.fc2.load(d.fc2);
+        this.attn.load(d.attn); this.fc1.load(d.fc1);
+        this.fcLon.load(d.fcLon); this.fcLat.load(d.fcLat);
     }
 }
 
@@ -672,7 +747,7 @@ async function trainModel() {
     const l2 = parseFloat(document.getElementById('l2Lambda').value);
     const patience = parseInt(document.getElementById('patience').value);
 
-    state.model = new CNNModel(maxCand);
+    state.model = new CandidateAttention(maxCand);
     state.isTraining = true;
     state.shouldStop = false;
     state.lossHistory = [];
@@ -792,11 +867,16 @@ function predictTest() {
     const maxCand = state.model.maxCand;
     const K = 15;
     const predictions = [];
+    let attentionWeights = null;
 
     for (let k = 0; k < K; k++) {
         let subset;
         if (k === 0) {
             subset = candidates;
+            const input = buildInputMatrix(subset, maxCand);
+            const normInput = normalizeInput(input, state.normParams);
+            state.model.predict(normInput);
+            attentionWeights = state.model.getAttentionWeights();
         } else {
             const ratio = 0.5 + Math.random() * 0.5;
             const count = Math.max(3, Math.floor(candidates.length * ratio));
@@ -821,7 +901,7 @@ function predictTest() {
         actualError = haversine(target.lat, target.lon, meanLat, meanLon);
     }
 
-    state.predictions = { predictions, meanLon, meanLat, stdLon, stdLat, radiusKm, actualError, target, candidates };
+    state.predictions = { predictions, meanLon, meanLat, stdLon, stdLat, radiusKm, actualError, target, candidates, attentionWeights };
     renderPredictions();
 }
 
@@ -862,12 +942,15 @@ function renderPredictions() {
         </div>`;
 
     renderScatterChart();
-    renderEnsembleChart();
+    renderAttentionChart();
 
+    const maxAttn = p.attentionWeights ? Math.max(...p.attentionWeights) : 1;
     const tbody = document.getElementById('candidateTableBody');
     tbody.innerHTML = '';
     p.candidates.forEach((c, i) => {
         const dist = haversine(c.lat, c.lon, p.meanLat, p.meanLon);
+        const attn = p.attentionWeights && p.attentionWeights[i] ? p.attentionWeights[i] / maxAttn : 0;
+        const attnColor = attn > 0.7 ? 'var(--success)' : attn > 0.4 ? 'var(--warning)' : 'var(--text-light)';
         const row = document.createElement('tr');
         row.innerHTML = `
             <td>${i + 1}</td><td>${c.excelRow}</td>
@@ -875,13 +958,24 @@ function renderPredictions() {
             <td>${isNaN(c.level) ? '-' : c.level}</td>
             <td>${isNaN(c.lon) ? '-' : c.lon.toFixed(4)}</td>
             <td>${isNaN(c.lat) ? '-' : c.lat.toFixed(4)}</td>
+            <td><span style="color:${attnColor};font-weight:600;">${(attn * 100).toFixed(1)}%</span></td>
             <td>${dist.toFixed(1)}</td>`;
         tbody.appendChild(row);
     });
+
+    if (p.attentionWeights) {
+        document.getElementById('attentionWeights').innerHTML = `
+            <div class="alert alert-info">
+                <strong>🔍 注意力权重分析：</strong>
+                高权重候选=${p.attentionWeights.filter((w, i) => w / maxAttn > 0.7).length}个，
+                中等权重=${p.attentionWeights.filter((w, i) => w / maxAttn > 0.4 && w / maxAttn <= 0.7).length}个，
+                低权重=${p.attentionWeights.filter((w, i) => w / maxAttn <= 0.4).length}个
+            </div>`;
+    }
     document.getElementById('btnExport').style.display = 'inline-flex';
 }
 
-let scatterChart = null, ensembleChart = null;
+let scatterChart = null, attentionChart = null;
 
 function renderScatterChart() {
     const ctx = document.getElementById('scatterChart').getContext('2d');
@@ -919,30 +1013,41 @@ function renderScatterChart() {
     });
 }
 
-function renderEnsembleChart() {
-    const ctx = document.getElementById('ensembleChart').getContext('2d');
-    if (ensembleChart) ensembleChart.destroy();
+function renderAttentionChart() {
+    const ctx = document.getElementById('attentionChart').getContext('2d');
+    if (attentionChart) attentionChart.destroy();
     const p = state.predictions;
-    ensembleChart = new Chart(ctx, {
-        type: 'scatter',
+    if (!p.attentionWeights) return;
+    const maxAttn = Math.max(...p.attentionWeights) || 1;
+    const labels = p.candidates.map((_, i) => `#${i + 1}`);
+    const data = p.attentionWeights.map(w => (w / maxAttn * 100).toFixed(1));
+    const colors = data.map(d => {
+        const v = parseFloat(d);
+        if (v > 70) return 'rgba(22,163,74,0.8)';
+        if (v > 40) return 'rgba(234,88,12,0.8)';
+        return 'rgba(100,116,139,0.6)';
+    });
+    attentionChart = new Chart(ctx, {
+        type: 'bar',
         data: {
+            labels,
             datasets: [{
-                label: '集成预测',
-                data: p.predictions.map(pr => ({ x: pr.lon, y: pr.lat })),
-                backgroundColor: 'rgba(234,88,12,0.4)',
-                pointRadius: 4
-            }, {
-                label: '均值预测',
-                data: [{ x: p.meanLon, y: p.meanLat }],
-                backgroundColor: '#dc2626',
-                pointRadius: 8,
-                pointStyle: 'star'
+                label: '注意力权重',
+                data,
+                backgroundColor: colors,
+                borderRadius: 4
             }]
         },
         options: {
             responsive: true, maintainAspectRatio: false,
-            plugins: { title: { display: true, text: '集成预测分布', font: { size: 13 } }, legend: { position: 'bottom', labels: { font: { size: 10 } } } },
-            scales: { x: { title: { display: true, text: '经度' } }, y: { title: { display: true, text: '纬度' } } }
+            plugins: {
+                title: { display: true, text: '候选人员注意力权重', font: { size: 13 } },
+                legend: { display: false }
+            },
+            scales: {
+                x: { title: { display: true, text: '候选序号' }, ticks: { font: { size: 9 } } },
+                y: { title: { display: true, text: '相对权重 (%)' }, beginAtZero: true, max: 110 }
+            }
         }
     });
 }
@@ -1145,7 +1250,7 @@ document.getElementById('loadModelInput').addEventListener('change', async (e) =
     try {
         const text = await file.text();
         const data = JSON.parse(text);
-        state.model = new CNNModel(data.model.maxCand);
+        state.model = new CandidateAttention(data.model.maxCand);
         state.model.load(JSON.stringify(data.model));
         state.normParams = data.normParams;
         state.trainStats = data.trainStats;

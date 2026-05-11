@@ -79,12 +79,12 @@ def create_training_file(filename, num_candidates=15):
     for i, h in enumerate(headers, 1):
         ws.cell(row=1, column=i, value=h)
     target = gen_target()
-    fill_row(ws, 2, target)
     close_count = random.randint(2, 5)
     for i in range(close_count):
-        fill_row(ws, 3 + i, gen_candidate(target, is_close=True))
+        fill_row(ws, 2 + i, gen_candidate(target, is_close=True))
     for i in range(num_candidates - close_count):
-        fill_row(ws, 3 + close_count + i, gen_candidate(target, is_close=False))
+        fill_row(ws, 2 + close_count + i, gen_candidate(target, is_close=False))
+    fill_row(ws, num_candidates + 2, target)
     wb.save(filename)
 
 def create_test_file(filename, num_candidates=20):
@@ -95,12 +95,12 @@ def create_test_file(filename, num_candidates=20):
     for i, h in enumerate(headers, 1):
         ws.cell(row=1, column=i, value=h)
     target = gen_target()
-    fill_row(ws, 2, target)
     close_count = random.randint(3, 6)
     for i in range(close_count):
-        fill_row(ws, 3 + i, gen_candidate(target, is_close=True))
+        fill_row(ws, 2 + i, gen_candidate(target, is_close=True))
     for i in range(num_candidates - close_count):
-        fill_row(ws, 3 + close_count + i, gen_candidate(target, is_close=False))
+        fill_row(ws, 2 + close_count + i, gen_candidate(target, is_close=False))
+    fill_row(ws, num_candidates + 2, target)
     wb.save(filename)
 
 os.makedirs('/workspace/sample_data', exist_ok=True)

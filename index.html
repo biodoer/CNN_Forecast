@@ -129,7 +129,7 @@
                 <div class="item"><span class="col-letter">M</span> 纬度</div>
             </div>
             <div class="alert alert-info">
-                <strong>数据格式：</strong>第1行=表头，第2行=目标人员（训练目标为其经纬度），第3行起=候选人员。<br>
+                <strong>数据格式：</strong>第1行=表头，第2行起=候选人员，最后一行=目标人员（训练目标为其经纬度）。<br>
                 <strong>模型目标：</strong>通过候选人员的[厘摩距离、匹配级别、经度、纬度]预测目标人员的[经度、纬度]。
             </div>
         </div>
@@ -306,29 +306,29 @@ function parseExcelFile(file) {
 
 function parseTrainingFile(data) {
     if (data.length < 3) return null;
-    const target = extractRowData(data[1]);
+    const target = extractRowData(data[data.length - 1]);
     if (!target || isNaN(target.lon) || isNaN(target.lat)) return null;
     const candidates = [];
-    for (let i = 2; i < data.length; i++) {
+    for (let i = 1; i < data.length - 1; i++) {
         const c = extractRowData(data[i]);
         if (c && !isNaN(c.cm)) candidates.push({ ...c, excelRow: i + 1 });
     }
     if (candidates.length === 0) return null;
     candidates.sort((a, b) => a.cm - b.cm);
-    return { target, candidates };
+    return { target, candidates, targetRow: data.length };
 }
 
 function parseTestFile(data) {
     if (data.length < 3) return null;
-    const target = extractRowData(data[1]);
+    const target = extractRowData(data[data.length - 1]);
     const candidates = [];
-    for (let i = 2; i < data.length; i++) {
+    for (let i = 1; i < data.length - 1; i++) {
         const c = extractRowData(data[i]);
         if (c && !isNaN(c.cm)) candidates.push({ ...c, excelRow: i + 1 });
     }
     if (candidates.length === 0) return null;
     candidates.sort((a, b) => a.cm - b.cm);
-    return { target, candidates };
+    return { target, candidates, targetRow: data.length };
 }
 
 function buildInputMatrix(candidates, maxCand) {
@@ -835,12 +835,12 @@ function renderPredictions() {
     if (p.target && !isNaN(p.target.lon)) {
         document.getElementById('targetInfo').innerHTML = `
             <div class="alert alert-info" style="margin-bottom:0;">
-                <strong>🎯 目标人员实际位置（第2行）：</strong> 经度=${p.target.lon.toFixed(4)}°, 纬度=${p.target.lat.toFixed(4)}°
+                <strong>🎯 目标人员实际位置（最后一行）：</strong> 经度=${p.target.lon.toFixed(4)}°, 纬度=${p.target.lat.toFixed(4)}°
             </div>`;
     } else {
         document.getElementById('targetInfo').innerHTML = `
             <div class="alert alert-warning" style="margin-bottom:0;">
-                <strong>🎯 目标人员经纬度未知</strong>（第2行无有效经纬度数据）
+                <strong>🎯 目标人员经纬度未知</strong>（最后一行无有效经纬度数据）
             </div>`;
     }
 
@@ -993,16 +993,17 @@ function renderDataPreview() {
     state.trainingFiles.forEach((file) => {
         const data = file.data;
         const parsed = parseTrainingFile(data);
+        const lastIdx = data.length - 1;
         const rowCount = Math.min(data.length, 8);
-        html += `<h4 style="margin:12px 0 8px;font-size:14px;">📄 ${file.name}${parsed ? ` (${parsed.candidates.length}候选)` : ' (解析失败)'}</h4>`;
+        html += `<h4 style="margin:12px 0 8px;font-size:14px;">📄 ${file.name}${parsed ? ` (${parsed.candidates.length}候选, 目标在第${lastIdx + 1}行)` : ' (解析失败)'}</h4>`;
         html += '<div class="table-wrapper"><table class="data-table"><thead><tr><th>行号</th><th>角色</th><th>厘摩(I)</th><th>级别(J)</th><th>经度(L)</th><th>纬度(M)</th></tr></thead><tbody>';
         for (let i = 0; i < rowCount; i++) {
             const row = data[i];
-            let role = i === 0 ? '📋 表头' : i === 1 ? '🎯 目标人员' : '👤 候选';
-            const hl = i === 1 ? ' class="row-highlight"' : '';
+            let role = i === 0 ? '📋 表头' : i === lastIdx ? '🎯 目标人员' : '👤 候选';
+            const hl = i === lastIdx ? ' class="row-highlight"' : '';
             html += `<tr${hl}><td>${i + 1}</td><td>${role}</td><td>${row[COL.CM] ?? ''}</td><td>${row[COL.LEVEL] ?? ''}</td><td>${row[COL.LON] ?? ''}</td><td>${row[COL.LAT] ?? ''}</td></tr>`;
         }
-        if (data.length > rowCount) html += `<tr><td colspan="6" style="text-align:center;color:var(--text-light)">...还有${data.length - rowCount}行</td></tr>`;
+        if (data.length > rowCount) html += `<tr><td colspan="6" style="text-align:center;color:var(--text-light)">...还有${data.length - rowCount - 1}行候选 + 1行目标人员</td></tr>`;
         html += '</tbody></table></div>';
     });
     container.innerHTML = html;
